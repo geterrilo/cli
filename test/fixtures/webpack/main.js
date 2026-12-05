@@ -1,0 +1,2 @@
+(()=>{"use strict";console.log([{price:"1,50"},{price:2}].reduce((e,r)=>e+function(e){if("string"!=typeof e)throw new TypeError("expected a string, got "+typeof e);return Number.parseFloat(e.replace(",","."))}(r.price),0))})();
+//# sourceMappingURL=main.js.map

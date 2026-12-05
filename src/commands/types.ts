@@ -22,6 +22,16 @@ export interface Command {
   summary: string
   /** Full help, shown by `errilo-cli help <command>` and `errilo-cli <command> --help`. */
   help: string
+  /**
+   * Other names that Sentry CLI's latest version itself accepts (v4: `sourcemaps` for
+   * `sourcemap`). Never an alias of an older version's syntax.
+   */
+  aliases?: readonly string[]
+  /**
+   * The command shows its own help: `--help` is passed to it with the other arguments, so that
+   * a subcommand (`sourcemap inject --help`) can show its own.
+   */
+  handlesHelp?: boolean
   /** Runs the command and returns its exit code. Throws a `CliError` to fail with a message. */
   run(args: readonly string[], context: CommandContext): Promise<number> | number
 }

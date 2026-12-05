@@ -1,0 +1,10 @@
+# Fixtures
+
+Real bundles of `main.source.js`, never edited by hand (excluded from Biome and Oxlint). `total()` throws on purpose: the runtime test checks that the debug ID is registered before the error.
+
+| Directory  | Built with                                                              | Source map                                 |
+| ---------- | ----------------------------------------------------------------------- | ------------------------------------------ |
+| `vite/`    | Vite 8.4.1, `build.sourcemap: 'hidden'`                                 | `assets/*.js.map`, no `sourceMappingURL`   |
+| `webpack/` | webpack 5.113.0, `mode: 'production'`, `devtool: 'source-map'`, ES module | `main.js.map`, named by `sourceMappingURL` |
+
+`sourcemap inject` was compared with `sentry` 4.2.0 on these bundles on 2026-12-05: same lines, same source maps byte for byte, apart from the debug IDs and the registration snippet (errilo-cli writes its own).

@@ -63,6 +63,30 @@ A project given as `<org>/<project>` also sets the organization, unless one is s
 | `1`  | Error (network, server, invalid data)                             |
 | `2`  | Invalid command line: unknown command or option, missing argument |
 
+## Commands
+
+### `sourcemap inject <directory>`
+
+Injects debug IDs into the JavaScript files of a build and their source maps, like `sentry sourcemap inject`. `sourcemaps` is accepted too, as in Sentry CLI v4. Errilo then finds the source map of a minified stack frame by its debug ID. Local only: no request, no token.
+
+```sh
+errilo-cli sourcemap inject ./dist
+```
+
+- Each JavaScript file with a source map gets a one-line snippet that registers its debug ID at runtime (read by the Sentry SDKs), and a `//# debugId=` comment. Its source map gets `debug_id` and `debugId`, and its mappings move down one line, so no position changes.
+- The debug ID is deterministic: the same file and map always get the same ID. An ID already written by a bundler is kept. Files already injected, by `errilo-cli` or Sentry CLI, are left unchanged.
+- Symbolic links are never followed, and a source map outside the directory is never written.
+
+| Option                    | Description                                                               |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `--ext <ext>...`          | File extensions, repeatable or comma-separated (default: `.js,.cjs,.mjs`) |
+| `--ignore <pattern>...`   | gitignore-style patterns to exclude, repeatable or comma-separated        |
+| `--ignore-file <file>...` | File with gitignore-style patterns (repeatable)                           |
+| `--dry-run`               | Show what would be modified without writing                               |
+| `--allow-empty`           | Succeed when no JavaScript file with a source map is found                |
+
+Run it on the build output before deploying, and serve the injected files.
+
 ## Development
 
 Requires [Bun](https://bun.sh) (version in `packageManager` of `package.json`).

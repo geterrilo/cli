@@ -120,10 +120,13 @@ export async function run(
       return ExitCode.Usage
     }
 
-    const command = commands.find((candidate) => candidate.name === line.command)
+    const command = commands.find(
+      (candidate) =>
+        candidate.name === line.command || candidate.aliases?.includes(line.command as string),
+    )
     if (!command) throw new UsageError(`unknown command '${line.command}'`)
 
-    if (line.help) {
+    if (line.help && !command.handlesHelp) {
       io.stdout(formatCommandHelp(command))
       return ExitCode.Success
     }
@@ -145,7 +148,8 @@ export async function run(
     }
 
     logger.debug(`running '${command.name}'`)
-    return await command.run(line.args, context)
+    const args = line.help ? [...line.args, '--help'] : line.args
+    return await command.run(args, context)
   } catch (error) {
     if (error instanceof CliError) {
       io.stderr(`error: ${error.message}\n`)
