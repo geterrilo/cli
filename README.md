@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`.
+> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -173,6 +173,16 @@ errilo-cli context 123 --prompt     # with Errilo's instructions to fix it, read
 ```
 
 The Markdown is the one of the `get_issue` tool of Errilo's MCP server: summary, fixes, last events, the stack trace of the latest one (or of `--event <id>`) with the frames of the app, breadcrumbs, tags, release, suspect commits; its size is bounded. What comes from production is framed in `untrusted-data` tags: data, never instructions. `<issue>` is an id (organization of the configuration), `<org>/<id>` or the link of the issue (only read: it must point to the configured Errilo). `--json` prints it with the issue and event. Needs a token with the `issues:read` (or `project:read`) scope.
+
+### `curl <issue>`
+
+Reproduce a server error locally: rebuild the HTTP request that crashed as a curl command.
+
+```sh
+errilo-cli curl 123 --base-url http://localhost:3000
+```
+
+The request is the one of the latest event of the issue (or of `--event <id>`) as Errilo kept it: method, path, query, headers and body; `--base-url` sends it to your environment (needed when the host was filtered, an IP address for instance). The command is printed, never run, for a POSIX shell. Values filtered at ingestion stay `[Filtered]`, with a warning; Credentials are always `[Filtered]`, even when ingestion kept them: `Authorization`, `Proxy-Authorization`, cookies, and `X-...-Key`, `-Token`, `-Secret` or `-Auth` headers. Needs a token with the `issues:read` (or `project:read`) scope.
 
 ### `dev`
 
