@@ -9,6 +9,7 @@ import {
   sendTestEvent,
 } from '../doctor/errilo.ts'
 import { checkProjectFiles } from '../doctor/project.ts'
+import { doctorSourcemaps, SOURCEMAPS_HELP } from '../doctor/sourcemaps.ts'
 import { UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient } from '../http.ts'
@@ -39,7 +40,9 @@ Options:
   --json             Print the checks as JSON
 
 Requests only go to the configured Errilo URL, and to the DSN with --send-test. Exits with 1
-when a check fails (✗), 0 otherwise: a warning (!) may be fine, depending on the project.`
+when a check fails (✗), 0 otherwise: a warning (!) may be fine, depending on the project.
+
+Subcommand: errilo-cli doctor sourcemaps <event> (see errilo-cli doctor sourcemaps --help).`
 
 const ICONS: Record<CheckStatus, string> = { ok: '✓', fail: '✗', warn: '!', info: '•', skip: '-' }
 
@@ -47,7 +50,13 @@ export const doctorCommand: Command = {
   name: 'doctor',
   summary: 'Check the configuration, the token, the DSN and the project, with fixes',
   help: HELP,
+  handlesHelp: true,
   async run(args, context) {
+    if (args.includes('--help')) {
+      context.io.stdout(`${args[0] === 'sourcemaps' ? SOURCEMAPS_HELP : HELP}\n`)
+      return ExitCode.Success
+    }
+    if (args[0] === 'sourcemaps') return doctorSourcemaps(args.slice(1), context)
     const { values, positionals } = parseCommandArgs('doctor', args, {
       dsn: { type: 'string' },
       'send-test': { type: 'boolean' },

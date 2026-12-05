@@ -54,6 +54,8 @@ export interface MockErriloOptions {
     token?: string
     revokeStatus?: number
   }
+  /** `doctor sourcemaps`: the diagnosis of the events of acme/web, by event id (others: 404). */
+  symbolication?: Record<string, unknown>
 }
 
 export interface Bundle {
@@ -134,6 +136,20 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
         const event = issueRoute[3]
         if (!(issue.events ?? []).includes(event)) return notFound('event_not_found')
         return Response.json({ request: issue.requests?.[event] ?? null })
+      }
+      const symbolication =
+        /^\/api\/v1\/organizations\/acme\/projects\/web\/events\/([^/]+)\/symbolication$/.exec(
+          url.pathname,
+        )
+      if (symbolication) {
+        if (options.issuesStatus) {
+          return Response.json(
+            { code: 'forbidden', message: 'Forbidden' },
+            { status: options.issuesStatus },
+          )
+        }
+        const diagnosis = options.symbolication?.[symbolication[1] as string]
+        return diagnosis ? Response.json(diagnosis) : notFound('event_not_found')
       }
       if (request.method === 'POST' && url.pathname.startsWith('/oauth/')) {
         const form = Object.fromEntries(new URLSearchParams(await request.text()))

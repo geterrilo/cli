@@ -162,6 +162,14 @@ errilo-cli doctor --json
 
 It checks the configuration (and where each value comes from), that the URL answers and is Errilo, that the token is accepted and can upload to the organization (`project:releases`), that the project exists (with the `project:read` scope; without it, a warning), the DSN (an Errilo one, not a Sentry one), the Sentry SDK of the project and its version (npm, pip, Composer), the build plugin, the source maps and debug IDs of the build (`--build <dir>`, default: `dist`, `build`, `out`...), and the installed Sentry CLI (its version is read, it is never run). Exits with 1 when a check fails (✗); a warning (!) may be fine, depending on the project. Requests only go to the configured Errilo, and to the DSN with `--send-test`: no event is sent without it.
 
+#### `doctor sourcemaps <event>`
+
+Why is the stack trace of an event minified? Errilo's diagnosis, frame by frame: the file has no debug ID, no source map was uploaded for it, the bundle lacks the map, or the map does not match the file; with the hint to fix it. The local build is checked too (`--build <dir>`, default `dist`, `build`...): the same debug ID, its map, and the `errilo-cli sourcemap inject` or `upload` command to run. Exits with 1 when a file has no usable source map; `--json`. Needs a token with the `project:read` scope; the organization and project of the configuration.
+
+```sh
+errilo-cli doctor sourcemaps 9f0fa7d087fd4c1db6e43552bf7d83c5 --build dist
+```
+
 ### `auth login`, `auth logout`
 
 Log in without copying a token, even over SSH: `errilo-cli auth login` shows a code and a link, you approve in the browser, and the token is kept in the keychain of the system (else in `~/.config/errilo-cli/credentials.json`, or `%APPDATA%\errilo-cli` on Windows, readable by you only). As with Sentry CLI v4, it comes before `SENTRY_AUTH_TOKEN` (unless `SENTRY_FORCE_ENV_TOKEN` is set), and is only sent to its own Errilo; `info` shows the user.
