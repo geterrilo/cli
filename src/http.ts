@@ -1,6 +1,7 @@
 import type { Config } from './config.ts'
 import { CliError } from './errors.ts'
 import type { Logger } from './logger.ts'
+import { replaceControls } from './text.ts'
 import { VERSION } from './version.ts'
 
 const TIMEOUT_MS = 60_000
@@ -23,14 +24,17 @@ export class ErriloClient {
   readonly baseUrl: URL
   readonly #token: string
   readonly #logger: Logger
+  readonly #scope: string
 
-  constructor(config: Config, logger: Logger) {
+  /** `scope`: what the token needs for the command, named when Errilo answers 403. */
+  constructor(config: Config, logger: Logger, scope = 'project:releases') {
     if (!config.authToken) {
       throw new CliError('missing auth token: set SENTRY_AUTH_TOKEN (or ERRILO_AUTH_TOKEN)')
     }
     this.baseUrl = new URL(`${config.url.value}/`)
     this.#token = config.authToken.value
     this.#logger = logger
+    this.#scope = scope
   }
 
   /** Resolves a path (`api/0/...`) or an absolute URL, refused if it leaves the configured origin. */
@@ -83,8 +87,14 @@ export class ErriloClient {
   async #errorMessage(response: Response, url: URL): Promise<string> {
     let detail = ''
     try {
-      const body = (await response.json()) as { detail?: unknown }
-      if (typeof body.detail === 'string') detail = `: ${this.#redact(body.detail)}`
+      // sentry-cli routes answer `{ detail }`, the routes of /api/v1 `{ code, message }`.
+      const body = (await response.json()) as { detail?: unknown; message?: unknown }
+      const text = body.detail ?? body.message
+      if (typeof text === 'string') {
+        // Shown in a terminal, on one line: no control characters from the server.
+        const safe = replaceControls(this.#redact(text)).replace(/[\t\r\n]+/g, ' ')
+        detail = `: ${safe}`
+      }
     } catch {
       // Not JSON: the status says enough.
     }
@@ -92,7 +102,7 @@ export class ErriloClient {
       response.status === 401
         ? ' (check the auth token)'
         : response.status === 403
-          ? ' (the token needs the project:releases scope)'
+          ? ` (the token needs the ${this.#scope} scope)`
           : ''
     return `Errilo answered ${response.status} on ${url.pathname}${detail}${hint}`
   }

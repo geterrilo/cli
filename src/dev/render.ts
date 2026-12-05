@@ -1,3 +1,4 @@
+import { replaceControls } from '../text.ts'
 import type { LocalSourceMaps, OriginalPosition } from './symbolicate.ts'
 
 type Json = Record<string, unknown>
@@ -30,9 +31,8 @@ const MAX_TEXT = 500
  */
 export function clean(value: unknown, max = MAX_TEXT): string {
   const text = typeof value === 'string' ? value : value === undefined ? '' : JSON.stringify(value)
-  const safe = (text ?? '')
-    // oxlint-disable-next-line no-control-regex -- replacing them is the point.
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '?')
+  const safe = replaceControls(text ?? '')
+    .replaceAll('\r', '')
     // One value, one line: a newline in an event could fake the lines of another one.
     .replaceAll('\n', ' ⏎ ')
     .replaceAll('\t', ' ')

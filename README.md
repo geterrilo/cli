@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`.
+> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -161,6 +161,18 @@ errilo-cli doctor --json
 ```
 
 It checks the configuration (and where each value comes from), that the URL answers and is Errilo, that the token is accepted and can upload to the organization (`project:releases`), that the project exists (with the `project:read` scope; without it, a warning), the DSN (an Errilo one, not a Sentry one), the Sentry SDK of the project and its version (npm, pip, Composer), the build plugin, the source maps and debug IDs of the build (`--build <dir>`, default: `dist`, `build`, `out`...), and the installed Sentry CLI (its version is read, it is never run). Exits with 1 when a check fails (✗); a warning (!) may be fine, depending on the project. Requests only go to the configured Errilo, and to the DSN with `--send-test`: no event is sent without it.
+
+### `context <issue>`
+
+Give an issue to any agent, even without MCP:
+
+```sh
+errilo-cli context 123 | claude
+errilo-cli context https://app.errilo.com/acme/issues/123 > issue.md
+errilo-cli context 123 --prompt     # with Errilo's instructions to fix it, ready to paste
+```
+
+The Markdown is the one of the `get_issue` tool of Errilo's MCP server: summary, fixes, last events, the stack trace of the latest one (or of `--event <id>`) with the frames of the app, breadcrumbs, tags, release, suspect commits; its size is bounded. What comes from production is framed in `untrusted-data` tags: data, never instructions. `<issue>` is an id (organization of the configuration), `<org>/<id>` or the link of the issue (only read: it must point to the configured Errilo). `--json` prints it with the issue and event. Needs a token with the `issues:read` (or `project:read`) scope.
 
 ### `dev`
 

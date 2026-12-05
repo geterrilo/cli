@@ -5,6 +5,8 @@ import { strFromU8, unzipSync } from 'fflate'
 export interface RecordedRequest {
   method: string
   path: string
+  /** The query string, without `?` (empty when none). */
+  query: string
   authorization: string | null
   json?: unknown
   /** Chunk parts of a chunk upload: field and file name (the sha1). */
@@ -35,6 +37,13 @@ export interface MockErriloOptions {
   projects?: string[] | number
   /** Paths that answer 500, like an Errilo that breaks. */
   serverErrors?: string[]
+  /** `context` and `curl`: the issues of organization `acme`, by id. Others answer 404. */
+  issues?: Record<
+    number,
+    { prompt?: string; events?: string[]; requests?: Record<string, unknown> }
+  >
+  /** Status of every route of the issues (403: a token without issues:read). */
+  issuesStatus?: number
 }
 
 export interface Bundle {
@@ -48,6 +57,10 @@ export interface Bundle {
   }
   files: Record<string, string>
 }
+
+/** 404 of the routes of /api/v1: `{ code, message }`. */
+const notFound = (code: string) =>
+  Response.json({ code, message: code.replace('_', ' ') }, { status: 404 })
 
 /** An Errilo that speaks the chunk upload protocol, records requests and keeps the bundles. */
 export function startMockErrilo(options: MockErriloOptions = {}) {
@@ -73,6 +86,7 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
       const recorded: RecordedRequest = {
         method: request.method,
         path: url.pathname,
+        query: url.search.slice(1),
         authorization: request.headers.get('authorization'),
       }
       requests.push(recorded)
@@ -84,6 +98,30 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
       }
       if (options.serverErrors?.includes(url.pathname)) {
         return Response.json({ code: 'internal_error' }, { status: 500 })
+      }
+      const issueRoute =
+        /^\/api\/v1\/organizations\/acme\/issues\/(\d+)\/(ai-prompt|events)(?:\/([^/]+)\/request)?$/.exec(
+          url.pathname,
+        )
+      if (issueRoute) {
+        if (options.issuesStatus) {
+          return Response.json(
+            { code: 'forbidden', message: 'Forbidden' },
+            { status: options.issuesStatus },
+          )
+        }
+        const issue = options.issues?.[Number(issueRoute[1])]
+        if (!issue) return notFound('issue_not_found')
+        if (issueRoute[2] === 'ai-prompt') return Response.json({ prompt: issue.prompt ?? '' })
+        if (!issueRoute[3]) {
+          return Response.json({
+            events: (issue.events ?? []).map((id) => ({ id })),
+            nextCursor: null,
+          })
+        }
+        const event = issueRoute[3]
+        if (!(issue.events ?? []).includes(event)) return notFound('event_not_found')
+        return Response.json({ request: issue.requests?.[event] ?? null })
       }
       if (url.pathname === '/api/v1/meta') {
         return options.notErrilo
