@@ -182,6 +182,7 @@ describe('parseLine', () => {
       logLevel: undefined,
       org: undefined,
       project: undefined,
+      projects: [],
       command: 'release',
       args: ['create', '1.0.0'],
     })

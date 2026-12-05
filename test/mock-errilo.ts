@@ -41,6 +41,7 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
   const chunks = new Map<string, Uint8Array>()
   const bundles: Bundle[] = []
   const states = [...(options.assembleStates ?? ['ok'])]
+  const releases = new Map<string, Record<string, unknown> & { dateReleased: string | null }>()
 
   const server = Bun.serve({
     port: 0,
@@ -109,6 +110,38 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
           detail: state === 'error' ? 'bundle_invalid_manifest' : null,
         })
       }
+      const release = /^\/api\/0\/organizations\/([^/]+)\/releases\/(?:([^/]+)\/)?$/.exec(
+        url.pathname,
+      )
+      if (release) {
+        const version = release[2] && decodeURIComponent(release[2])
+        if (request.method === 'POST' && !version) {
+          const body = (await request.json()) as { version: string; projects: string[] }
+          recorded.json = body
+          const existing = releases.get(body.version)
+          if (existing) return Response.json(existing, { status: 208 })
+          const created = {
+            version: body.version,
+            shortVersion: body.version,
+            url: null,
+            dateCreated: '2026-12-05T10:00:00.000Z',
+            dateReleased: (body as { dateReleased?: string }).dateReleased ?? null,
+            lastEvent: null,
+            newGroups: 0,
+            projects: body.projects.map((slug, index) => ({ id: index + 1, slug, name: slug })),
+          }
+          releases.set(body.version, created)
+          return Response.json(created, { status: 201 })
+        }
+        const existing = version ? releases.get(version) : undefined
+        if (!existing) return Response.json({ detail: 'Release not found' }, { status: 404 })
+        if (request.method === 'PUT') {
+          const body = (await request.json()) as { dateReleased?: string }
+          recorded.json = body
+          existing.dateReleased = body.dateReleased ?? new Date().toISOString()
+        }
+        return Response.json(existing)
+      }
       return Response.json({ detail: 'not found' }, { status: 404 })
     },
   })
@@ -118,6 +151,7 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
     requests,
     bundles,
     chunks,
+    releases,
     stop: () => server.stop(true),
   }
 }

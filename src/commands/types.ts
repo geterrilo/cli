@@ -13,6 +13,8 @@ export interface CommandContext {
    * (`help`) never fail on an invalid configuration. Throws a `CliError` if it is invalid.
    */
   config(): Config
+  /** Every `--project` of the command line, in order (the configuration keeps the last one). */
+  projectFlags: readonly string[]
   /** Environment variables (`CI`...). */
   env: Env
   /** Waits, between two checks of the server. Replaced in tests. */

@@ -16,6 +16,8 @@ export interface ParsedLine {
   logLevel: LogLevel | undefined
   org: string | undefined
   project: string | undefined
+  /** Every `--project` given, in order: `release create` associates them all. */
+  projects: string[]
   command: string | undefined
   args: string[]
 }
@@ -35,6 +37,7 @@ export function parseLine(argv: readonly string[]): ParsedLine {
     logLevel: undefined,
     org: undefined,
     project: undefined,
+    projects: [],
     command: undefined,
     args: [],
   }
@@ -50,7 +53,10 @@ export function parseLine(argv: readonly string[]): ParsedLine {
       if (value === undefined || value === '') throw new UsageError(`${option} needs a value`)
       if (option === '--log-level') parsed.logLevel = parseLogLevel(value, option)
       else if (option === '--org') parsed.org = value
-      else parsed.project = value
+      else {
+        parsed.project = value
+        parsed.projects.push(value)
+      }
     } else if (token === '-h' || token === '--help') {
       parsed.help = true
     } else if (token === '-V' || token === '--version') {
@@ -138,6 +144,7 @@ export async function run(
       logger,
       commands,
       env,
+      projectFlags: line.projects,
       sleep: options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms))),
       config: () => {
         config ??= resolveConfig({
