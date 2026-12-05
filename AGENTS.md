@@ -4,7 +4,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 
 ## Project
 
-`errilo-cli`: Errilo's CLI, a drop-in replacement for Sentry CLI (latest major, v4 today) plus commands Sentry does not have. Decisions: ADR-0016 in geterrilo/docs (`adr/0016-errilo-cli.md`). Public repository, MIT.
+`errilo-cli`: Errilo's CLI, a drop-in replacement for Sentry CLI (latest major, v4 today) plus commands Sentry does not have. Public repository, MIT.
 
 ## Hard rules
 
@@ -52,7 +52,7 @@ Same workflow as geterrilo/errilo, adapted to this repository: the base is `orig
 
 1. **Targeted checks first**: the tests of what changed, `bun run lint`, `bun run typecheck`.
 2. **Security review**, following [`.claude/skills/security-review/SKILL.md`](.claude/skills/security-review/SKILL.md) (any agent can run it; Claude Code as `/security-review`), of the change against `origin/main`, new files included: tokens (output, errors, logs, where they are sent), every network request (only the configured Errilo), every file read or written (never outside the given directory, never through a link, never a file that was not asked for), and the forbidden cases of the issue. Fix what it finds and review again until nothing is left. A point that is debatable or needs a decision is not settled alone: ask the user.
-3. **Code review**, following [`.claude/skills/code-review/SKILL.md`](.claude/skills/code-review/SKILL.md) (Claude Code: `/code-review`), from `origin/main`, on two separate axes: **Standards** (this file, `CONTRIBUTING.md`, ADR-0016) and **Spec** (the GitHub issue: anything missing, out of scope, or a forbidden case without a test). Apply the relevant fixes, run the targeted tests again.
+3. **Code review**, following [`.claude/skills/code-review/SKILL.md`](.claude/skills/code-review/SKILL.md) (Claude Code: `/code-review`), from `origin/main`, on two separate axes: **Standards** (this file and `CONTRIBUTING.md`) and **Spec** (the GitHub issue: anything missing, out of scope, or a forbidden case without a test). Apply the relevant fixes, run the targeted tests again.
 4. **Full checks, once, at the end**: `bun run format:check && bun run lint && bun run typecheck && bun test`.
 5. Summarize what was fixed and what was left aside (and why), then commit once the user asks.
 

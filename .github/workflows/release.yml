@@ -1,4 +1,4 @@
-# Releases (ADR-0016): release-please keeps a release pull request up to date from the commits
+# Releases: release-please keeps a release pull request up to date from the commits
 # of `main` (SemVer from Conventional Commits, CHANGELOG.md). Merging it creates the tag and the
 # GitHub Release; the build job then builds and checks everything from that tag, read-only, and
 # the publish job attaches the binaries and SHA256SUMS and publishes the npm packages once

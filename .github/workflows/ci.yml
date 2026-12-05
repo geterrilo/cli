@@ -95,7 +95,7 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # Conventional Commits in English (ADR-0016): every commit of the pull request,
+      # Conventional Commits in English (AGENTS.md): every commit of the pull request,
       # or every commit of the push on `main`.
       - name: Check commit messages
         env:
