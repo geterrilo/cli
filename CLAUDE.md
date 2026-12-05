@@ -31,9 +31,35 @@ Errilo's CLI: a drop-in replacement for Sentry CLI (latest major, v4 today) plus
 
 - **`docs/differences-from-sentry-cli.md` is updated in the same commit** as any change to a command or the configuration: every difference from Sentry CLI v4, with its impact (None, Check, Change). Developers and agents read it before switching.
 
-- One ticket = one command or one building block, with its tests, in one pull request.
+- One ticket = one command or one building block, with its tests, in one commit pushed to `main` (no pull request), with `Closes #<n>`.
 - Test through `runCli()` (exit code and both streams), not internal functions only.
 - Commands that call Errilo are tested against a mocked HTTP server; end-to-end checks against a disposable Errilo live in the compatibility suite of geterrilo/errilo.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub issues of `geterrilo/cli`, read with `gh`. See `docs/agents/issue-tracker.md`.
+
+### Code review
+
+`/code-review` is Matt Pocock's skill, kept in `.claude/skills/code-review/` (source and license in `SOURCE.md`). It reviews a diff on two axes: Standards (this file, `CONTRIBUTING.md`, ADR-0016) and Spec (the issue of `Closes #<n>`).
+
+## Reviews before every commit
+
+Same workflow as geterrilo/errilo (steps 4 and 5 of its `CLAUDE.md`), adapted to this repository: no pull request, the base is `origin/main`.
+
+1. **Targeted checks first**: the tests of what changed, `bun run lint`, `bun run typecheck`.
+2. **Security review**: `git add -N .` (new files show in the diff, nothing is staged), then `/security-review` on the working tree against `origin/main`. Fix what it finds and run it again until nothing is left. A point that is debatable or needs a decision is not settled alone: ask.
+3. **Code review**: once the security review is clean, `/code-review` from `origin/main`. Apply the relevant fixes, run the targeted tests again.
+4. **Full checks, once, at the end**: `bun run format:check && bun run lint && bun run typecheck && bun test`.
+5. Summarize what was fixed and what was left aside (and why), then commit and push to `main` once asked.
+
+Steps 2 to 5 follow each other without pause: a review report is an input for the next step, not the end of the task.
+
+**Exception, trivial changes**: a change with no effect on behavior (docs, typo, comment, formatting, local rename) may skip the reviews. Never for dependencies, workflows, Dockerfile, release or install scripts, configuration resolution, authentication, the token, or anything that sends data over the network: those always go through the security review.
+
+**Sub-agents** (launched directly or by a review skill): pick the model explicitly, latest Sonnet or Haiku only (`model: sonnet` / `haiku`), never the main session's. Haiku for mechanical tasks (searching, listing, checking an explicit rule), Sonnet for reasoning (reviews, security, bug hunting, comparing code with a ticket). When in doubt, Sonnet.
 
 ## Commands
 
