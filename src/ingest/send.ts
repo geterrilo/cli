@@ -8,6 +8,14 @@ const TIMEOUT_MS = 30_000
 const MAX_WAIT_SECONDS = 60
 const MAX_ATTEMPTS = 3
 
+/** Limits of one send: `ingest` uses the defaults, `run` sends once and quickly. */
+export interface SendLimits {
+  /** Timeout of each request (default 30 s). */
+  timeoutMs?: number
+  /** Attempts when Errilo asks to slow down (default 3). */
+  maxAttempts?: number
+}
+
 export type SendResult =
   | { status: 'sent' }
   /** Refused for good (invalid event, project or key refused...). */
@@ -43,7 +51,10 @@ export async function sendEvent(
   event: Record<string, unknown>,
   logger: Logger,
   sleep: (ms: number) => Promise<void>,
+  limits: SendLimits = {},
 ): Promise<SendResult> {
+  const timeoutMs = limits.timeoutMs ?? TIMEOUT_MS
+  const maxAttempts = limits.maxAttempts ?? MAX_ATTEMPTS
   const envelope = [
     JSON.stringify({ event_id: event.event_id, sent_at: new Date().toISOString() }),
     JSON.stringify({ type: 'event' }),
@@ -62,7 +73,7 @@ export async function sendEvent(
         },
         body: envelope,
         redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
@@ -73,17 +84,17 @@ export async function sendEvent(
       return { status: 'sent' }
     }
     const reason = await reasonOf(response)
-    const limits = response.headers.get('x-sentry-rate-limits') ?? ''
+    const rateLimits = response.headers.get('x-sentry-rate-limits') ?? ''
     if (
       response.status === 429 &&
-      (reason === 'quota_exceeded' || limits.includes('usage_exceeded'))
+      (reason === 'quota_exceeded' || rateLimits.includes('usage_exceeded'))
     ) {
       return { status: 'quota', reason }
     }
     const retryable = response.status === 429 || response.status === 503
     if (!retryable) return { status: 'refused', reason }
     const wait = retryAfter(response)
-    if (attempt >= MAX_ATTEMPTS || wait > MAX_WAIT_SECONDS) return { status: 'refused', reason }
+    if (attempt >= maxAttempts || wait > MAX_WAIT_SECONDS) return { status: 'refused', reason }
     logger.warn(`Errilo asks to slow down (${reason}): waiting ${wait} s`)
     await sleep(wait * 1000)
   }

@@ -1,0 +1,274 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+import { maskedCommand, parseRunArgs } from '../src/commands/run.ts'
+import { runCli } from './helpers.ts'
+import { type MockErriloOptions, startMockErrilo } from './mock-errilo.ts'
+
+const TOKEN = 'errilo_0123456789abcdef0123456789abcdef_secret'
+const KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+const BUN = process.execPath
+
+let errilo: ReturnType<typeof startMockErrilo> | undefined
+afterEach(() => {
+  errilo?.stop()
+  errilo = undefined
+})
+
+function start(options: MockErriloOptions = {}) {
+  errilo = startMockErrilo(options)
+  return errilo
+}
+
+const dsnOf = (url: string) => `${url.replace('://', `://${KEY}@`)}/42`
+
+const run = (args: string[], env: Record<string, string> = {}) =>
+  runCli(['run', ...args], { env: { SENTRY_AUTH_TOKEN: TOKEN, ...env } })
+
+/** A script run by Bun itself: exits with `code` after writing to stderr. */
+const script = (body: string) => ['--', BUN, '-e', body]
+
+describe('run', () => {
+  test('a command that succeeds sends nothing, exit code 0', async () => {
+    const mock = start()
+    const result = await run(['--dsn', dsnOf(mock.url), ...script('process.exit(0)')])
+    expect(result.code).toBe(0)
+    expect(mock.requests).toHaveLength(0)
+  })
+
+  test('a failing command keeps its exit code and sends one event', async () => {
+    const mock = start()
+    const result = await run([
+      '--dsn',
+      dsnOf(mock.url),
+      '--release',
+      '1.0.0',
+      '--environment',
+      'ci',
+      ...script("console.error('step 1'); console.error('migration failed'); process.exit(3)"),
+    ])
+    expect(result.code).toBe(3)
+    expect(result.stderr).toContain('migration failed')
+    expect(mock.envelopes).toHaveLength(1)
+    const event = mock.envelopes[0]?.event as Record<string, unknown>
+    expect(mock.envelopes[0]?.auth).toContain(`sentry_key=${KEY}`)
+    expect(event).toMatchObject({
+      level: 'error',
+      release: '1.0.0',
+      environment: 'ci',
+      tags: { exit_code: '3' },
+      extra: { exit_code: 3, stderr_tail: 'step 1\nmigration failed' },
+    })
+    expect(event.message).toContain('(exit code 3)')
+    expect((event.extra as { duration_ms: number }).duration_ms).toBeGreaterThanOrEqual(0)
+    expect((event.extra as { command: string[] }).command[0]).toBe(BUN)
+  })
+
+  test('a Node.js stack trace in stderr becomes the exception', async () => {
+    const mock = start()
+    await run([
+      '--dsn',
+      dsnOf(mock.url),
+      ...script(
+        "console.error('TypeError: boom\\n    at work (/app/job.js:3:9)\\n    at main (/app/job.js:10:1)'); process.exit(1)",
+      ),
+    ])
+    expect(mock.envelopes[0]?.event).toMatchObject({
+      platform: 'node',
+      exception: {
+        values: [
+          {
+            type: 'TypeError',
+            value: 'boom',
+            stacktrace: {
+              frames: [
+                { function: 'main', filename: '/app/job.js' },
+                { function: 'work', lineno: 3 },
+              ],
+            },
+          },
+        ],
+      },
+    })
+  })
+
+  test('--lines keeps the last lines of stderr', async () => {
+    const mock = start()
+    await run([
+      '--dsn',
+      dsnOf(mock.url),
+      '--lines',
+      '2',
+      ...script("console.error('a\\nb\\nc\\nd'); process.exit(1)"),
+    ])
+    expect(mock.envelopes[0]?.event).toMatchObject({ extra: { stderr_tail: 'c\nd' } })
+  })
+
+  test('--dry-run prints the event and sends nothing', async () => {
+    const mock = start()
+    const result = await run(['--dsn', dsnOf(mock.url), '-n', ...script('process.exit(2)')])
+    expect(result.code).toBe(2)
+    expect(result.stderr).toContain('"exit_code":2')
+    expect(mock.requests).toHaveLength(0)
+  })
+
+  test('without a DSN the command still runs, with a warning', async () => {
+    const result = await run(script('process.exit(4)'))
+    expect(result.code).toBe(4)
+    expect(result.stderr).toContain('no DSN')
+  })
+
+  test('a wrong DSN in the environment never stops the command', async () => {
+    const result = await run(script('process.exit(7)'), { SENTRY_DSN: 'not a dsn' })
+    expect(result.code).toBe(7)
+    expect(result.stderr).toContain('invalid DSN (SENTRY_DSN)')
+  })
+
+  test('a command that cannot run exits with 127 and is reported', async () => {
+    const mock = start()
+    const result = await run(['--dsn', dsnOf(mock.url), '--', 'errilo-cli-no-such-command-42'])
+    expect(result.code).toBe(127)
+    expect(mock.envelopes[0]?.event).toMatchObject({ extra: { exit_code: 127 } })
+  })
+})
+
+describe('forbidden cases', () => {
+  test('the environment of the command is never sent', async () => {
+    const mock = start()
+    process.env.ERRILO_RUN_TEST_SECRET = 'value-that-must-stay-local'
+    try {
+      await run(['--dsn', dsnOf(mock.url), ...script('process.exit(1)')])
+    } finally {
+      delete process.env.ERRILO_RUN_TEST_SECRET
+    }
+    const sent = JSON.stringify(mock.envelopes)
+    expect(sent).not.toContain('value-that-must-stay-local')
+    expect(sent).not.toContain('ERRILO_RUN_TEST_SECRET')
+  })
+
+  test('secret-looking options are masked in the command sent', async () => {
+    const mock = start()
+    await run([
+      '--dsn',
+      dsnOf(mock.url),
+      '--',
+      BUN,
+      '-e',
+      'process.exit(1)',
+      '--password=hunter2',
+      '--token',
+      'tok_123',
+    ])
+    const sent = JSON.stringify(mock.envelopes)
+    expect(sent).not.toContain('hunter2')
+    expect(sent).not.toContain('tok_123')
+    expect(sent).toContain('--password=********')
+  })
+
+  test('a down Errilo changes neither the exit code nor waits more than a few seconds', async () => {
+    const down = startMockErrilo()
+    const dsn = dsnOf(down.url)
+    down.stop()
+    const startedAt = Date.now()
+    const result = await run(['--dsn', dsn, ...script('process.exit(5)')])
+    expect(result.code).toBe(5)
+    expect(Date.now() - startedAt).toBeLessThan(8000)
+    expect(result.stderr).toContain('failure not reported')
+  })
+
+  test('a refusal of Errilo is not retried and keeps the exit code', async () => {
+    const mock = start({
+      envelopeResponses: [{ status: 429, error: 'rate_limited', retryAfter: 30 }],
+    })
+    const result = await run(['--dsn', dsnOf(mock.url), ...script('process.exit(6)')])
+    expect(result.code).toBe(6)
+    expect(mock.envelopes).toHaveLength(1)
+    expect(result.stderr).toContain('did not take the failure report (rate_limited)')
+  })
+
+  test('the access token never appears and is never sent', async () => {
+    const mock = start()
+    const result = await run(['--dsn', dsnOf(mock.url), ...script('process.exit(1)')])
+    const debug = await runCli(
+      ['--log-level', 'debug', 'run', '--dsn', dsnOf(mock.url), ...script('process.exit(1)')],
+      {
+        env: { SENTRY_AUTH_TOKEN: TOKEN },
+      },
+    )
+    for (const output of [result.stdout, result.stderr, debug.stdout, debug.stderr]) {
+      expect(output).not.toContain(TOKEN)
+    }
+    expect(JSON.stringify(mock.envelopes)).not.toContain(TOKEN)
+  })
+})
+
+describe('arguments', () => {
+  test('options first, then the command after -- or at the first word', () => {
+    expect(parseRunArgs(['--lines=5', '--', 'node', '--inspect', 'a.js'])).toMatchObject({
+      lines: 5,
+      command: ['node', '--inspect', 'a.js'],
+    })
+    expect(parseRunArgs(['--release', '1', 'make', 'test'])).toMatchObject({
+      release: '1',
+      command: ['make', 'test'],
+    })
+  })
+
+  test.each([
+    [[], 'run needs a command'],
+    [['--'], 'run needs a command'],
+    [['--verbose-mode', 'node'], "unknown option '--verbose-mode'"],
+    [['--lines', 'many', '--', 'node'], "invalid --lines 'many'"],
+    [['--dsn'], '--dsn needs a value'],
+  ])('%p', async (args, message) => {
+    const result = await run(args)
+    expect(result.code).toBe(2)
+    expect(result.stderr).toContain(message)
+  })
+
+  test('maskedCommand: option values, URLs, headers, NAME=value, user:password', () => {
+    expect(
+      maskedCommand([
+        'psql',
+        '--password',
+        'x',
+        '--api-key=y',
+        '-v',
+        'v',
+        '--auth',
+        'z',
+        '--pass',
+        'p',
+        'postgres://app:S3cret@db.example.com/prod',
+        'https://x:ghp_abc@github.com/acme/app.git',
+        'Authorization: Bearer abc',
+        'X-Api-Key: k',
+        'DB_PASSWORD=hunter2',
+        '-u',
+        'admin:secret',
+        '--author',
+        'Dev One',
+        'https://example.com/path',
+      ]),
+    ).toEqual([
+      'psql',
+      '--password',
+      '********',
+      '--api-key=********',
+      '-v',
+      'v',
+      '--auth',
+      '********',
+      '--pass',
+      '********',
+      'postgres://app:********@db.example.com/prod',
+      'https://x:********@github.com/acme/app.git',
+      'Authorization: ********',
+      'X-Api-Key: ********',
+      'DB_PASSWORD=********',
+      '-u',
+      'admin:********',
+      '--author',
+      '********',
+      'https://example.com/path',
+    ])
+  })
+})

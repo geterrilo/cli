@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`.
+> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -132,6 +132,16 @@ errilo-cli ingest app.log --dry-run   # print the events, send nothing
 ```
 
 The DSN comes from `--dsn`, `ERRILO_DSN` or `SENTRY_DSN`; nothing is sent without one. `--format` forces the format (default: detected line by line), `--release` and `--environment` set them on the events. Errilo's rate limits are respected: errilo-cli waits when asked, and stops when the quota of the organization is exceeded. `test/fixtures/pino-demo.log` is a demo file.
+
+### `run -- <command>`
+
+Report the failures of scripts, jobs and migrations without an SDK: `errilo-cli run` runs the command, passes stdin, stdout and stderr through, and exits with its exit code, always. When the command fails, one event goes to Errilo with the command, its exit code, its duration and the end of stderr (a Node.js stack trace there becomes the exception); nothing is sent when it succeeds.
+
+```sh
+errilo-cli run --dsn "https://<key>@<ingest host>/<project id>" -- node scripts/migrate.js
+```
+
+Options: `--dsn` (default `ERRILO_DSN`, then `SENTRY_DSN`), `--release`, `--environment`, `--lines` (lines of stderr kept, default 50), `-n` / `--dry-run`. The environment of the command is never sent, and the values of secret-looking options (`--token`, `--password`...) are masked. If Errilo cannot be reached within 5 seconds, the report is dropped with a warning; without a DSN, the command still runs.
 
 ## Development
 
