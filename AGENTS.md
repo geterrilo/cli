@@ -32,6 +32,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 - `src/exit-codes.ts`: 0 success, 1 error, 2 usage. Keep the README table in sync.
 - `src/logger.ts`: logs go to stderr; stdout is for command output only.
 - `test/`: `bun test`. `runCli()` in `test/helpers.ts` runs the CLI in process and captures stdout, stderr and the exit code. `test/mock-errilo.ts` is a local Errilo (chunk upload, releases, recorded requests, unzipped bundles).
+- `scripts/build.ts`: `bun build --compile` for linux-x64, linux-arm64, darwin-x64, darwin-arm64, windows-x64 (x64 in baseline builds, for older CPUs). The binaries never load the `.env` nor the `bunfig.toml` of the directory they run in (`--no-compile-autoload-*`). `scripts/check-binaries.ts` checks that no build data (environment, checkout path) is embedded; `scripts/smoke-binary.ts` runs the binary of the machine.
 - `test/fixtures/`: real Vite and webpack bundles, never edited (excluded from Biome and Oxlint). See its README.
 
 ## Tickets and tests
@@ -66,4 +67,6 @@ bun run lint          # Oxlint (code linting)
 bun run format        # Biome (formatting only), writes fixes
 bun run format:check  # Biome, fails on unformatted files
 bun run typecheck     # tsc --noEmit
+bun run build         # standalone binaries in dist/, every platform (-- --current: this machine)
+bun scripts/smoke-binary.ts      # runs the binary of this machine
 ```

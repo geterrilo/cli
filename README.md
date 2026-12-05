@@ -119,6 +119,7 @@ Requires [Bun](https://bun.sh) (version in `packageManager` of `package.json`).
 ```sh
 bun install
 bun run errilo-cli --help
+bun run build                 # standalone binaries in dist/ (bun run build -- --current: this machine only)
 bun test
 bun run lint          # Oxlint
 bun run format:check  # Biome
