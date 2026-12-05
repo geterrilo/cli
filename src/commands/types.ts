@@ -17,6 +17,10 @@ export interface CommandContext {
   projectFlags: readonly string[]
   /** Working directory: where `.sentryclirc` and the git history are read. */
   cwd: string
+  /** Home directory: `~/.sentryclirc` and the credentials of `errilo-cli login`. */
+  homeDir: string
+  /** One line typed or piped by the user. */
+  readLine(): Promise<string>
   /** Environment variables (`CI`...). */
   env: Env
   /** Waits, between two checks of the server. Replaced in tests. */
@@ -40,6 +44,13 @@ export interface Command {
    * a subcommand (`sourcemap inject --help`) can show its own.
    */
   handlesHelp?: boolean
+  /**
+   * `auth`: reads and writes the credentials of `auth login` itself, so a credentials file that
+   * cannot be used (readable by others, broken) never stops it: it writes it again.
+   */
+  ownsCredentials?: boolean
+  /** Needs no token (`dev`): the login is not read before it runs (no keychain access). */
+  noToken?: boolean
   /** Runs the command and returns its exit code. Throws a `CliError` to fail with a message. */
   run(args: readonly string[], context: CommandContext): Promise<number> | number
 }

@@ -53,7 +53,7 @@ describe('Sentry CLI v3 syntax', () => {
       ['upload-dif', '.'],
       "its v4 equivalent is 'sentry debug-files upload', not covered by errilo-cli yet",
     ],
-    [['login'], "its v4 equivalent is 'sentry auth login'"],
+    [['login'], "'login' is the Sentry CLI v3 syntax: run: errilo-cli auth login"],
     [['organizations', 'list'], "its v4 equivalent is 'sentry org'"],
     [
       ['releases', 'files', '1.0', 'upload-sourcemaps', '.'],

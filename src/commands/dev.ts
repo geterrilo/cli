@@ -28,6 +28,7 @@ Stop with Ctrl+C. Events are only printed: they are never kept nor sent to Erril
 
 export const devCommand: Command = {
   name: 'dev',
+  noToken: true,
   summary: 'See the errors of your app in the terminal while you develop, without sending them',
   help: HELP,
   async run(args, context) {

@@ -55,8 +55,8 @@ const V3_COMMANDS: readonly V3Command[] = [
   { words: ['difutil'], v4: 'sentry debug-files check' },
   { words: ['upload-proguard'], v4: 'sentry proguard upload' },
   { words: ['send-envelope'], v4: 'sentry event send --raw' },
-  { words: ['login'], v4: 'sentry auth login' },
-  { words: ['logout'], v4: 'sentry auth logout' },
+  { words: ['login'], errilo: 'auth login' },
+  { words: ['logout'], errilo: 'auth logout' },
   { words: ['update'], v4: 'sentry cli upgrade' },
   { words: ['uninstall'], v4: 'sentry cli uninstall' },
   { words: ['organizations'], v4: 'sentry org' },
@@ -73,7 +73,6 @@ const V4_NOT_COVERED = new Set([
   'alert',
   'api',
   'attribute',
-  'auth',
   'bash-hook',
   'build',
   'cli',
@@ -124,6 +123,15 @@ const V4_SUBCOMMANDS_NOT_COVERED: Readonly<Record<string, Readonly<Record<string
     'propose-version': '',
   },
   sourcemap: { resolve: '' },
+  auth: {
+    list: '',
+    bootstrap: '',
+    refresh: '',
+    status: '',
+    switch: '',
+    token: '',
+    whoami: '',
+  },
 }
 
 /** An option whose name says it holds a secret: `--auth-token`, `--api-key`... */

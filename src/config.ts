@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import type { LoginToken } from './credentials.ts'
 import { CliError } from './errors.ts'
 
 /** Used when no URL is configured. Never `sentry.io`. */
@@ -12,7 +13,7 @@ export const RC_FILE = '.sentryclirc'
  * Priority of a source, lowest wins: command line, then `ERRILO_*`, then `SENTRY_*`,
  * then configuration files (the closest first), then the built-in default.
  */
-const Rank = { Flag: 0, ErriloEnv: 1, SentryEnv: 2, File: 3, Default: 4 } as const
+const Rank = { Flag: 0, ErriloEnv: 1, SentryEnv: 2, File: 3, Login: 4, Default: 5 } as const
 
 export interface Setting {
   value: string
@@ -24,6 +25,8 @@ export interface Setting {
 export interface Config {
   url: Setting
   authToken: Setting | undefined
+  /** E-mail of the user of `errilo-cli auth login`, when its token is the one used. */
+  user?: string
   org: Setting | undefined
   project: Setting | undefined
 }
@@ -36,6 +39,25 @@ export interface ConfigInput {
   env: Env
   cwd: string
   homeDir: string
+  /** Origin of the active login of `errilo-cli auth login`: the URL when none is configured. */
+  loginUrl?: string | undefined
+  /**
+   * The token of `errilo-cli auth login` for the resolved URL, read before (it may come from the
+   * keychain, which is asynchronous). As in Sentry CLI v4, it comes before the other tokens, unless
+   * `SENTRY_FORCE_ENV_TOKEN` (or `ERRILO_FORCE_ENV_TOKEN`) is set; it is never used for another
+   * server than its own.
+   */
+  login?: LoginToken | undefined
+}
+
+/** `1`, `true`, `yes` or `on`. */
+function isTrue(value: string | undefined): boolean {
+  return /^(1|true|yes|on)$/i.test(value ?? '')
+}
+
+/** `SENTRY_FORCE_ENV_TOKEN`: the token of the configuration wins over the one of the stored login. */
+export function forcesEnvToken(env: Env): boolean {
+  return isTrue(env.SENTRY_FORCE_ENV_TOKEN) || isTrue(env.ERRILO_FORCE_ENV_TOKEN)
 }
 
 /** One key of the configuration, in every place it can be set, by priority. */
@@ -84,7 +106,11 @@ export function resolveConfig(input: ConfigInput): Config {
     return undefined
   }
 
-  const url = lookup(KEYS.url) ?? { value: DEFAULT_URL, source: 'default', rank: Rank.Default }
+  const url =
+    lookup(KEYS.url) ??
+    (input.loginUrl
+      ? { value: input.loginUrl, source: 'errilo-cli auth login', rank: Rank.Login }
+      : { value: DEFAULT_URL, source: 'default', rank: Rank.Default })
   url.value = normalizeUrl(url)
 
   let org = lookup(KEYS.org)
@@ -102,7 +128,18 @@ export function resolveConfig(input: ConfigInput): Config {
     project = { ...project, value: projectSlug }
   }
 
-  return { url, authToken: lookup(KEYS.authToken), org, project }
+  const authToken = lookup(KEYS.authToken)
+  const login = input.login?.origin === new URL(url.value).origin ? input.login : undefined
+  if (login && !(authToken && forcesEnvToken(input.env))) {
+    return {
+      url,
+      authToken: { value: login.token, source: login.source, rank: Rank.Login },
+      ...(login.user ? { user: login.user } : {}),
+      org,
+      project,
+    }
+  }
+  return { url, authToken, org, project }
 }
 
 function normalizeUrl(setting: Setting): string {

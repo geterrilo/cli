@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`.
+> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `auth login`, `auth logout`.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -161,6 +161,19 @@ errilo-cli doctor --json
 ```
 
 It checks the configuration (and where each value comes from), that the URL answers and is Errilo, that the token is accepted and can upload to the organization (`project:releases`), that the project exists (with the `project:read` scope; without it, a warning), the DSN (an Errilo one, not a Sentry one), the Sentry SDK of the project and its version (npm, pip, Composer), the build plugin, the source maps and debug IDs of the build (`--build <dir>`, default: `dist`, `build`, `out`...), and the installed Sentry CLI (its version is read, it is never run). Exits with 1 when a check fails (✗); a warning (!) may be fine, depending on the project. Requests only go to the configured Errilo, and to the DSN with `--send-test`: no event is sent without it.
+
+### `auth login`, `auth logout`
+
+Log in without copying a token, even over SSH: `errilo-cli auth login` shows a code and a link, you approve in the browser, and the token is kept in the keychain of the system (else in `~/.config/errilo-cli/credentials.json`, or `%APPDATA%\errilo-cli` on Windows, readable by you only). As with Sentry CLI v4, it comes before `SENTRY_AUTH_TOKEN` (unless `SENTRY_FORCE_ENV_TOKEN` is set), and is only sent to its own Errilo; `info` shows the user.
+
+```sh
+errilo-cli auth login                                  # https://app.errilo.com
+errilo-cli auth login --url https://errilo.example.com # self-hosted
+echo "$TOKEN" | errilo-cli auth login --token -        # an existing token
+errilo-cli auth logout                                 # revokes the token, then forgets it
+```
+
+`--scope`, `--read-only`, `--timeout`, `--json`, `--no-browser`; `auth logout <email>` or `all`, `--local` to forget a token Errilo cannot revoke. In CI, keep using `SENTRY_AUTH_TOKEN`.
 
 ### `context <issue>`
 

@@ -2,7 +2,8 @@ import { homedir } from 'node:os'
 import { commands as defaultCommands } from './commands/index.ts'
 import type { Command } from './commands/types.ts'
 import { explainUnknownCommand } from './compat.ts'
-import { type Config, type Env, resolveConfig } from './config.ts'
+import { type Config, type Env, forcesEnvToken, resolveConfig } from './config.ts'
+import { type LoginToken, readStoredLogins, tokenOf } from './credentials.ts'
 import { CliError, UsageError } from './errors.ts'
 import { ExitCode } from './exit-codes.ts'
 import { formatCommandHelp, formatHelp } from './help.ts'
@@ -99,6 +100,14 @@ export interface RunOptions {
   cwd?: string
   homeDir?: string
   sleep?: (ms: number) => Promise<void>
+  /** Reads one line typed or piped by the user (`login --token`). Replaced in tests. */
+  readLine?: () => Promise<string>
+}
+
+/** One line of stdin: typed in a terminal, or the first line of a pipe. */
+async function readStdinLine(): Promise<string> {
+  for await (const line of console) return line
+  return ''
 }
 
 /** Runs errilo-cli and returns its exit code. Never throws. */
@@ -143,6 +152,28 @@ export async function run(
     }
 
     const cwd = options.cwd ?? process.cwd()
+    const homeDir = options.homeDir ?? homedir()
+    const flags = { org: line.org, project: line.project }
+    // The login of `errilo-cli auth login` for the Errilo of the configuration, read before the
+    // command (the keychain is asynchronous, the configuration is not). An error (a credentials
+    // file readable by others) stops the commands that read the configuration.
+    let login: LoginToken | undefined
+    let loginUrl: string | undefined
+    let loginError: unknown
+    if (!command.noToken) {
+      try {
+        const stored = readStoredLogins(env, homeDir)
+        loginUrl = stored.active
+        const resolved = resolveConfig({ flags, env, cwd, homeDir, loginUrl })
+        const origin = new URL(resolved.url.value).origin
+        const entry = stored.logins[origin]
+        if (entry && !(resolved.authToken && forcesEnvToken(env))) {
+          login = await tokenOf(origin, entry, env, homeDir)
+        }
+      } catch (error) {
+        loginError = error
+      }
+    }
     let config: Config | undefined
     const context = {
       io,
@@ -152,13 +183,11 @@ export async function run(
       cwd,
       projectFlags: line.projects,
       sleep: options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms))),
+      homeDir,
+      readLine: options.readLine ?? readStdinLine,
       config: () => {
-        config ??= resolveConfig({
-          flags: { org: line.org, project: line.project },
-          env,
-          cwd,
-          homeDir: options.homeDir ?? homedir(),
-        })
+        if (loginError && !command.ownsCredentials) throw loginError
+        config ??= resolveConfig({ flags, env, cwd, homeDir, loginUrl, login })
         return config
       },
     }

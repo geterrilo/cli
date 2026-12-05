@@ -1,6 +1,7 @@
 import { type Config, MASKED_TOKEN, type Setting } from '../config.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
+import { replaceControls } from '../text.ts'
 import type { Command } from './types.ts'
 
 export const infoCommand: Command = {
@@ -17,7 +18,10 @@ Sources, by priority:
   3. SENTRY_HOST or SENTRY_URL, SENTRY_AUTH_TOKEN or SENTRY_TOKEN, SENTRY_ORG, SENTRY_PROJECT
   4. .sentryclirc, from the current directory up to the root, then ~/.sentryclirc
      ([defaults] url, org, project; [auth] token)
-  5. Default URL: https://app.errilo.com
+  5. Default URL: the Errilo of errilo-cli auth login, else https://app.errilo.com
+
+As with Sentry CLI v4, the token of errilo-cli auth login comes before the others (unless
+SENTRY_FORCE_ENV_TOKEN is set), for its own Errilo only. The user of the login is shown.
 
 SENTRY_PROJECT (or any project source) accepts <org>/<project>.
 
@@ -51,10 +55,13 @@ export function formatInfo(config: Config): string {
     ['Project', config.project],
     ['Auth token', config.authToken, MASKED_TOKEN],
   ]
-  return `${rows
-    .map(([label, setting, shown]) => {
-      const value = setting ? `${shown ?? setting.value} (${setting.source})` : '(not set)'
-      return `${`${label}:`.padEnd(14)}${value}`
-    })
-    .join('\n')}\n`
+  const lines = rows.map(([label, setting, shown]) => {
+    const value = setting ? `${shown ?? setting.value} (${setting.source})` : '(not set)'
+    return `${`${label}:`.padEnd(14)}${value}`
+  })
+  // The user of `errilo-cli auth login`, when its token is the one used.
+  if (config.user) {
+    lines.push(`${'User:'.padEnd(14)}${replaceControls(config.user)} (errilo-cli auth login)`)
+  }
+  return `${lines.join('\n')}\n`
 }

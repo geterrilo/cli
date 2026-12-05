@@ -44,6 +44,16 @@ export interface MockErriloOptions {
   >
   /** Status of every route of the issues (403: a token without issues:read). */
   issuesStatus?: number
+  /**
+   * `auth login`: the answers of `/oauth/token`, in order (default: pending, then approved), the
+   * `verification_uri` answered, the token issued, the status of `/oauth/revoke`.
+   */
+  device?: {
+    steps?: ('pending' | 'slow_down' | 'denied' | 'expired' | 'approved' | 'throttled')[]
+    verificationUri?: string
+    token?: string
+    revokeStatus?: number
+  }
 }
 
 export interface Bundle {
@@ -78,6 +88,8 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
   }[] = []
   const envelopeResponses = [...(options.envelopeResponses ?? [])]
   const releases = new Map<string, Record<string, unknown> & { dateReleased: string | null }>()
+  const deviceSteps = [...(options.device?.steps ?? ['pending', 'approved'])]
+  const revoked = new Set<string>()
 
   const server = Bun.serve({
     port: 0,
@@ -123,15 +135,58 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
         if (!(issue.events ?? []).includes(event)) return notFound('event_not_found')
         return Response.json({ request: issue.requests?.[event] ?? null })
       }
+      if (request.method === 'POST' && url.pathname.startsWith('/oauth/')) {
+        const form = Object.fromEntries(new URLSearchParams(await request.text()))
+        recorded.json = form
+        if (url.pathname === '/oauth/device_authorization') {
+          return Response.json({
+            device_code: 'errilo_odc_DEVICE_CODE_SECRET',
+            user_code: 'BCDF-GHJK',
+            verification_uri: options.device?.verificationUri ?? `${url.origin}/device`,
+            verification_uri_complete: `${url.origin}/device?code=BCDFGHJK`,
+            expires_in: 600,
+            interval: 5,
+          })
+        }
+        if (url.pathname === '/oauth/token') {
+          const step = deviceSteps.length > 1 ? deviceSteps.shift() : deviceSteps[0]
+          if (step === 'approved') {
+            return Response.json({
+              access_token: options.device?.token ?? 'errilo_device.TOKEN_FROM_LOGIN',
+              token_type: 'Bearer',
+              scope: form.scope ?? '',
+            })
+          }
+          if (step === 'throttled') {
+            return Response.json(
+              { error: 'slow_down' },
+              { status: 429, headers: { 'retry-after': '7' } },
+            )
+          }
+          const error = {
+            pending: 'authorization_pending',
+            slow_down: 'slow_down',
+            denied: 'access_denied',
+            expired: 'expired_token',
+          }[step as 'pending']
+          return Response.json({ error }, { status: 400 })
+        }
+        if (url.pathname === '/oauth/revoke') {
+          const status = options.device?.revokeStatus ?? 200
+          if (status === 200 && form.token) revoked.add(form.token)
+          return new Response(null, { status })
+        }
+      }
       if (url.pathname === '/api/v1/meta') {
         return options.notErrilo
           ? new Response('Not found', { status: 404 })
           : Response.json({ name: 'errilo', role: 'api' })
       }
       if (url.pathname === '/api/v1/auth/me') {
-        return options.rejectToken
+        const bearer = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? ''
+        return options.rejectToken || revoked.has(bearer)
           ? Response.json({ code: 'unauthorized' }, { status: 401 })
-          : Response.json({ id: '00000000-0000-4000-8000-000000000000' })
+          : Response.json({ id: '00000000-0000-4000-8000-000000000000', email: 'ada@example.com' })
       }
       if (/^\/api\/v1\/organizations\/[^/]+\/projects$/.test(url.pathname)) {
         const projects = options.projects ?? ['web']
@@ -295,6 +350,7 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
     chunks,
     releases,
     envelopes,
+    revoked,
     stop: () => server.stop(true),
   }
 }
