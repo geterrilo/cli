@@ -25,6 +25,16 @@ export interface MockErriloOptions {
   previousRelease?: Record<string, unknown>
   /** Answers of the envelope endpoint, in order; then 200. */
   envelopeResponses?: { status: number; error: string; retryAfter?: number; rateLimits?: string }[]
+  /** `doctor`: `/api/v1/meta` answers 404, like a server that is not Errilo. */
+  notErrilo?: boolean
+  /** `doctor`: `/api/v1/auth/me` refuses the token (401). */
+  rejectToken?: boolean
+  /** `doctor`: status of `GET .../chunk-upload/` (403: no project:releases scope, 404: unknown org). */
+  organizationStatus?: number
+  /** `doctor`: slugs of `GET /api/v1/organizations/<org>/projects`, or the status it answers. */
+  projects?: string[] | number
+  /** Paths that answer 500, like an Errilo that breaks. */
+  serverErrors?: string[]
 }
 
 export interface Bundle {
@@ -70,6 +80,35 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
         return Response.json(
           { detail: options.failWith.detail },
           { status: options.failWith.status },
+        )
+      }
+      if (options.serverErrors?.includes(url.pathname)) {
+        return Response.json({ code: 'internal_error' }, { status: 500 })
+      }
+      if (url.pathname === '/api/v1/meta') {
+        return options.notErrilo
+          ? new Response('Not found', { status: 404 })
+          : Response.json({ name: 'errilo', role: 'api' })
+      }
+      if (url.pathname === '/api/v1/auth/me') {
+        return options.rejectToken
+          ? Response.json({ code: 'unauthorized' }, { status: 401 })
+          : Response.json({ id: '00000000-0000-4000-8000-000000000000' })
+      }
+      if (/^\/api\/v1\/organizations\/[^/]+\/projects$/.test(url.pathname)) {
+        const projects = options.projects ?? ['web']
+        return typeof projects === 'number'
+          ? Response.json({ code: 'forbidden' }, { status: projects })
+          : Response.json({ projects: projects.map((slug, index) => ({ id: index + 1, slug })) })
+      }
+      if (
+        options.organizationStatus &&
+        url.pathname.endsWith('/chunk-upload/') &&
+        request.method === 'GET'
+      ) {
+        return Response.json(
+          { detail: options.organizationStatus === 404 ? 'Organization not found' : 'Forbidden' },
+          { status: options.organizationStatus },
         )
       }
       if (url.pathname.endsWith('/chunk-upload/') && request.method === 'GET') {

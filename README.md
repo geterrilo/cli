@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`.
+> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -147,6 +147,18 @@ errilo-cli run --dsn "https://<key>@<ingest host>/<project id>" -- node scripts/
 ```
 
 Options: `--dsn` (default `ERRILO_DSN`, then `SENTRY_DSN`), `--release`, `--environment`, `--lines` (lines of stderr kept, default 50), `-n` / `--dry-run`. The environment of the command is never sent, and the values of secret-looking options (`--token`, `--password`...) are masked. If Errilo cannot be reached within 5 seconds, the report is dropped with a warning; without a DSN, the command still runs.
+
+### `doctor`
+
+One command to find what keeps Errilo from receiving or using your errors, with the fix for each problem:
+
+```sh
+errilo-cli doctor                          # from the directory of the app
+errilo-cli doctor --send-test --dsn "https://<key>@<ingest host>/<project id>"
+errilo-cli doctor --json
+```
+
+It checks the configuration (and where each value comes from), that the URL answers and is Errilo, that the token is accepted and can upload to the organization (`project:releases`), that the project exists (with the `project:read` scope; without it, a warning), the DSN (an Errilo one, not a Sentry one), the Sentry SDK of the project and its version (npm, pip, Composer), the build plugin, the source maps and debug IDs of the build (`--build <dir>`, default: `dist`, `build`, `out`...), and the installed Sentry CLI (its version is read, it is never run). Exits with 1 when a check fails (✗); a warning (!) may be fine, depending on the project. Requests only go to the configured Errilo, and to the DSN with `--send-test`: no event is sent without it.
 
 ## Development
 
