@@ -74,8 +74,11 @@ jobs:
 
       - name: Install scripts (ShellCheck, then install.sh against the binaries just built)
         run: |
-          shellcheck install/install.sh scripts/test-install.sh scripts/docker-context.sh scripts/test-docker.sh
+          shellcheck install/install.sh scripts/test-install.sh scripts/docker-context.sh scripts/test-docker.sh scripts/homebrew-formula.sh scripts/test-homebrew.sh
           sh scripts/test-install.sh "$(bun -e 'console.log(require("./package.json").version)')"
+
+      - name: Homebrew formula (installed from the binaries just built, tested, audited)
+        run: sh scripts/test-homebrew.sh "$(bun -e 'console.log(require("./package.json").version)')"
 
       - name: Docker image (version, non-root user, contents)
         run: |

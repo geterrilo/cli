@@ -10,7 +10,10 @@
 # its dependencies: it only receives the files the build job checked. A published version is
 # never overwritten: GitHub refuses an asset that exists (no --clobber), npm refuses a version
 # that exists. The docker job builds from the checked context (the two Linux binaries and the
-# Dockerfile, which runs nothing) and runs no code of the repository either.
+# Dockerfile, which runs nothing) and runs no code of the repository either. The homebrew job
+# commits the formula the build job generated to geterrilo/homebrew-tap, once
+# `vars.HOMEBREW_PUBLISH` is `true`, with `secrets.HOMEBREW_TAP_TOKEN`: a fine-grained token that
+# can only write to that repository. It runs no code of the repository either.
 
 name: Release
 
@@ -91,6 +94,12 @@ jobs:
       - name: Install scripts against this release
         run: sh scripts/test-install.sh "$(bun -e 'console.log(require("./package.json").version)')"
 
+      - name: Homebrew formula of this release (tested against its binaries)
+        run: |
+          sh scripts/test-homebrew.sh "$(bun -e 'console.log(require("./package.json").version)')"
+          mkdir -p homebrew
+          sh scripts/homebrew-formula.sh "$(bun -e 'console.log(require("./package.json").version)')" dist/SHA256SUMS > homebrew/errilo-cli.rb
+
       - name: Docker context, and the image it builds
         run: |
           sh scripts/docker-context.sh dist docker-context
@@ -104,6 +113,7 @@ jobs:
             npm-dist/
             install/
             docker-context/
+            homebrew/
           if-no-files-found: error
           retention-days: 7
 
@@ -212,3 +222,45 @@ jobs:
           tags: |
             ghcr.io/geterrilo/cli:${{ steps.version.outputs.version }}
             ghcr.io/geterrilo/cli:latest
+
+  homebrew:
+    name: Homebrew formula ${{ needs.release-please.outputs.tag }}
+    needs: [release-please, build, publish]
+    if: vars.HOMEBREW_PUBLISH == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: geterrilo/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+          # The token is not left in .git/config: only the push below uses it.
+          persist-credentials: false
+
+      # The binaries are on the GitHub Release (publish job): the formula can point to them.
+      - name: Commit the formula to geterrilo/homebrew-tap
+        working-directory: tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          mkdir -p Formula
+          cp ../homebrew/errilo-cli.rb Formula/errilo-cli.rb
+          # Staged first: a formula that is not in the tap yet is a change too.
+          git add Formula/errilo-cli.rb
+          if git diff --cached --quiet; then
+            echo "Formula/errilo-cli.rb is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --message "feat: errilo-cli ${TAG#v}"
+          # The branch checked out is the default branch of the tap, the one brew reads.
+          git push "https://x-access-token:${TAP_TOKEN}@github.com/geterrilo/homebrew-tap.git" "HEAD:$(git rev-parse --abbrev-ref HEAD)"
