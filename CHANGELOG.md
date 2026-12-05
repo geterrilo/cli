@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.2](https://github.com/geterrilo/cli/compare/v0.1.1...v0.1.2) (2026-12-05)
+
+
+### Features
+
+* add run to report the failure of a command without an SDK ([091c314](https://github.com/geterrilo/cli/commit/091c3143117169b07deec8c0c92fd7ce0c710a0c)), closes [#17](https://github.com/geterrilo/cli/issues/17)
+* **auth:** log in with a device code, keep the token in the keychain ([13bdb1c](https://github.com/geterrilo/cli/commit/13bdb1ce624c014f2fd1496c57e17537688680af)), closes [#14](https://github.com/geterrilo/cli/issues/14)
+* **context:** give an issue to any agent, without MCP ([aeffdb0](https://github.com/geterrilo/cli/commit/aeffdb02b053332bf677451322580e0e479a6278)), closes [#24](https://github.com/geterrilo/cli/issues/24)
+* **curl:** rebuild the request of an event as a curl command ([3b2e52b](https://github.com/geterrilo/cli/commit/3b2e52b7070f8dec729bcea18a523956539e225d)), closes [#23](https://github.com/geterrilo/cli/issues/23)
+* **dev:** see the errors of the app in the terminal while developing ([4fed7a3](https://github.com/geterrilo/cli/commit/4fed7a336feb5b734af9aa8c69019a51bdb33ddf)), closes [#29](https://github.com/geterrilo/cli/issues/29)
+* **docker:** publish an image on GHCR with each release ([d95f8ac](https://github.com/geterrilo/cli/commit/d95f8acc78a115f5617cfee8e75a7846b19cf698)), closes [#6](https://github.com/geterrilo/cli/issues/6)
+* **doctor:** check what keeps Errilo from receiving or using the errors ([d676c64](https://github.com/geterrilo/cli/commit/d676c6498f35118ead940d3f8f542b429866f2ab)), closes [#18](https://github.com/geterrilo/cli/issues/18)
+* **doctor:** explain why the stack trace of an event is minified ([c1e1261](https://github.com/geterrilo/cli/commit/c1e12619141570ef4c3610048eae7f1a2f817573)), closes [#19](https://github.com/geterrilo/cli/issues/19)
+* **homebrew:** install with brew install geterrilo/tap/errilo-cli ([7e42682](https://github.com/geterrilo/cli/commit/7e4268259b40c3f5d505c2a137b062673fda5ebe)), closes [#5](https://github.com/geterrilo/cli/issues/5)
+* **ingest:** send Python tracebacks and PHP stack traces from text logs ([7d9841e](https://github.com/geterrilo/cli/commit/7d9841e713259ae6e36a5210bba5ed220931560d)), closes [#16](https://github.com/geterrilo/cli/issues/16)
+
+
+### Bug Fixes
+
+* **dev:** read a source map again when it is rewritten within a millisecond ([2e0d729](https://github.com/geterrilo/cli/commit/2e0d7292dda09c5f9982acaa5732bde7ff4dbbb3))
+
 ## [0.1.1](https://github.com/geterrilo/cli/compare/v0.1.0...v0.1.1) (2026-12-05)
 
 
