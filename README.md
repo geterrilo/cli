@@ -15,6 +15,8 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 
 ## Install
 
+- **Linux, macOS** (no Node.js needed): `curl -fsSL https://github.com/geterrilo/cli/releases/latest/download/install.sh | sh`. It installs in `/usr/local/bin` if writable, else `~/.local/bin` (`INSTALL_DIR` to choose, `ERRILO_CLI_VERSION` for a given version), checks the binary against the `SHA256SUMS` of the same release (this catches a corrupted or partial download, not a compromised release) and never runs `sudo`.
+- **Windows** (PowerShell): `irm https://github.com/geterrilo/cli/releases/latest/download/install.ps1 | iex`, in `%LOCALAPPDATA%\errilo-cli\bin`.
 - **npm** (Node.js 18 or later; the binary itself does not need Node.js): `npm install --global @errilo/cli`, or `npx @errilo/cli --version`.
 - **Binary**: download `errilo-cli-<platform>` from the [GitHub Releases](https://github.com/geterrilo/cli/releases) (Linux x64 and arm64, macOS x64 and arm64, Windows x64), check it against `SHA256SUMS`, make it executable. It runs without Node.js, in any CI.
 

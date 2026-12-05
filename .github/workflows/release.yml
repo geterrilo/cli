@@ -86,12 +86,16 @@ jobs:
       - name: SHA256SUMS
         run: cd dist && sha256sum errilo-cli-* > SHA256SUMS
 
+      - name: Install scripts against this release
+        run: sh scripts/test-install.sh "$(bun -e 'console.log(require("./package.json").version)')"
+
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: release
           path: |
             dist/
             npm-dist/
+            install/
           if-no-files-found: error
           retention-days: 7
 
@@ -114,11 +118,11 @@ jobs:
       - name: Executable binaries
         run: chmod 755 dist/errilo-cli-* npm-dist/cli-*/bin/* npm-dist/cli/bin/errilo-cli.js
 
-      - name: Attach the binaries and SHA256SUMS to the GitHub Release
+      - name: Attach the binaries, SHA256SUMS and the install scripts to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: cd dist && gh release upload "$TAG" errilo-cli-* SHA256SUMS
+        run: gh release upload "$TAG" dist/errilo-cli-* dist/SHA256SUMS install/install.sh install/install.ps1
 
       - uses: actions/setup-node@v7.2.0
         if: vars.NPM_PUBLISH == 'true'
