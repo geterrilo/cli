@@ -1,3 +1,4 @@
+import type { Config } from '../config.ts'
 import type { Io } from '../io.ts'
 import type { Logger } from '../logger.ts'
 
@@ -7,6 +8,11 @@ export interface CommandContext {
   logger: Logger
   /** Every command of the running CLI, for `help`. */
   commands: readonly Command[]
+  /**
+   * Resolved configuration. Read on first call only, so that commands that need none
+   * (`help`) never fail on an invalid configuration. Throws a `CliError` if it is invalid.
+   */
+  config(): Config
 }
 
 export interface Command {

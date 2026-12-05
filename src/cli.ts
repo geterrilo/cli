@@ -1,5 +1,7 @@
+import { homedir } from 'node:os'
 import { commands as defaultCommands } from './commands/index.ts'
 import type { Command } from './commands/types.ts'
+import { type Config, type Env, resolveConfig } from './config.ts'
 import { CliError, UsageError } from './errors.ts'
 import { ExitCode } from './exit-codes.ts'
 import { formatCommandHelp, formatHelp } from './help.ts'
@@ -7,23 +9,32 @@ import type { Io } from './io.ts'
 import { DEFAULT_LOG_LEVEL, isLogLevel, LOG_LEVELS, Logger, type LogLevel } from './logger.ts'
 import { VERSION } from './version.ts'
 
-interface ParsedLine {
+export interface ParsedLine {
   help: boolean
   version: boolean
-  logLevel: LogLevel
+  /** `--log-level`, or `debug` for `--verbose`. Undefined when not given. */
+  logLevel: LogLevel | undefined
+  org: string | undefined
+  project: string | undefined
   command: string | undefined
   args: string[]
 }
 
+/** Global options that take a value, as in Sentry CLI v4. */
+const VALUE_OPTIONS = ['--log-level', '--org', '--project'] as const
+
 /**
  * Splits the command line into global options, the command name and its arguments.
- * Global options are recognized anywhere before `--`, like Sentry CLI's.
+ * Global options are recognized anywhere before `--`, before or after the command,
+ * like Sentry CLI v4's.
  */
 export function parseLine(argv: readonly string[]): ParsedLine {
   const parsed: ParsedLine = {
     help: false,
     version: false,
-    logLevel: DEFAULT_LOG_LEVEL,
+    logLevel: undefined,
+    org: undefined,
+    project: undefined,
     command: undefined,
     args: [],
   }
@@ -33,17 +44,19 @@ export function parseLine(argv: readonly string[]): ParsedLine {
       parsed.args.push(...argv.slice(index))
       break
     }
-    if (token === '-h' || token === '--help') {
+    const option = VALUE_OPTIONS.find((name) => token === name || token.startsWith(`${name}=`))
+    if (option) {
+      const value = token === option ? argv[++index] : token.slice(option.length + 1)
+      if (value === undefined || value === '') throw new UsageError(`${option} needs a value`)
+      if (option === '--log-level') parsed.logLevel = parseLogLevel(value, option)
+      else if (option === '--org') parsed.org = value
+      else parsed.project = value
+    } else if (token === '-h' || token === '--help') {
       parsed.help = true
     } else if (token === '-V' || token === '--version') {
       parsed.version = true
-    } else if (token === '--log-level' || token.startsWith('--log-level=')) {
-      const value = token === '--log-level' ? argv[++index] : token.slice('--log-level='.length)
-      if (value === undefined || value === '') throw new UsageError('--log-level needs a value')
-      if (!isLogLevel(value)) {
-        throw new UsageError(`invalid log level '${value}' (expected ${LOG_LEVELS.join(', ')})`)
-      }
-      parsed.logLevel = value
+    } else if (token === '-v' || token === '--verbose') {
+      parsed.logLevel = 'debug'
     } else if (parsed.command === undefined) {
       if (token.startsWith('-')) throw new UsageError(`unknown option '${token}'`)
       parsed.command = token
@@ -54,16 +67,44 @@ export function parseLine(argv: readonly string[]): ParsedLine {
   return parsed
 }
 
+function parseLogLevel(value: string, source: string): LogLevel {
+  if (!isLogLevel(value)) {
+    throw new UsageError(
+      `invalid log level '${value}' (${source}), expected ${LOG_LEVELS.join(', ')}`,
+    )
+  }
+  return value
+}
+
+/** `--log-level`, then `ERRILO_LOG_LEVEL`, then `SENTRY_LOG_LEVEL`. */
+function resolveLogLevel(line: ParsedLine, env: Env): LogLevel {
+  if (line.logLevel) return line.logLevel
+  for (const name of ['ERRILO_LOG_LEVEL', 'SENTRY_LOG_LEVEL']) {
+    const value = env[name]
+    if (value) return parseLogLevel(value, name)
+  }
+  return DEFAULT_LOG_LEVEL
+}
+
+export interface RunOptions {
+  commands?: readonly Command[]
+  env?: Env
+  cwd?: string
+  homeDir?: string
+}
+
 /** Runs errilo-cli and returns its exit code. Never throws. */
 export async function run(
   argv: readonly string[],
   io: Io,
-  commands: readonly Command[] = defaultCommands,
+  options: RunOptions = {},
 ): Promise<number> {
+  const commands = options.commands ?? defaultCommands
+  const env = options.env ?? process.env
   let logger = new Logger(io)
   try {
     const line = parseLine(argv)
-    logger = new Logger(io, line.logLevel)
+    logger = new Logger(io, resolveLogLevel(line, env))
 
     if (line.version) {
       io.stdout(`errilo-cli ${VERSION}\n`)
@@ -87,8 +128,24 @@ export async function run(
       return ExitCode.Success
     }
 
+    let config: Config | undefined
+    const context = {
+      io,
+      logger,
+      commands,
+      config: () => {
+        config ??= resolveConfig({
+          flags: { org: line.org, project: line.project },
+          env,
+          cwd: options.cwd ?? process.cwd(),
+          homeDir: options.homeDir ?? homedir(),
+        })
+        return config
+      },
+    }
+
     logger.debug(`running '${command.name}'`)
-    return await command.run(line.args, { io, logger, commands })
+    return await command.run(line.args, context)
   } catch (error) {
     if (error instanceof CliError) {
       io.stderr(`error: ${error.message}\n`)

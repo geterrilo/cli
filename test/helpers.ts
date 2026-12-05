@@ -1,5 +1,4 @@
-import { run } from '../src/cli.ts'
-import type { Command } from '../src/commands/types.ts'
+import { type RunOptions, run } from '../src/cli.ts'
 import type { Io } from '../src/io.ts'
 
 export interface RunResult {
@@ -8,10 +7,13 @@ export interface RunResult {
   stderr: string
 }
 
-/** Runs the CLI in process and captures what it writes. */
+/**
+ * Runs the CLI in process and captures what it writes. The environment is empty unless
+ * given, so that the developer's own SENTRY_* variables never leak into a test.
+ */
 export async function runCli(
   argv: readonly string[],
-  commands?: readonly Command[],
+  options: RunOptions = {},
 ): Promise<RunResult> {
   let stdout = ''
   let stderr = ''
@@ -23,6 +25,6 @@ export async function runCli(
       stderr += text
     },
   }
-  const code = await run(argv, io, commands)
+  const code = await run(argv, io, { env: {}, ...options })
   return { code, stdout, stderr }
 }

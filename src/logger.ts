@@ -1,11 +1,11 @@
 import type { Io } from './io.ts'
 
-/** Same levels as Sentry CLI's `--log-level`. */
-export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error'] as const
+/** Same levels as Sentry CLI v4's `--log-level`, from the most to the least verbose. */
+export const LOG_LEVELS = ['trace', 'debug', 'info', 'log', 'warn', 'error'] as const
 
 export type LogLevel = (typeof LOG_LEVELS)[number]
 
-export const DEFAULT_LOG_LEVEL: LogLevel = 'warn'
+export const DEFAULT_LOG_LEVEL: LogLevel = 'info'
 
 export function isLogLevel(value: string): value is LogLevel {
   return (LOG_LEVELS as readonly string[]).includes(value)
@@ -33,6 +33,10 @@ export class Logger {
 
   info(message: string): void {
     this.#log('info', message)
+  }
+
+  log(message: string): void {
+    this.#log('log', message)
   }
 
   warn(message: string): void {

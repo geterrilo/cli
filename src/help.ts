@@ -19,6 +19,9 @@ Options:
   -h, --help               Show help
   -V, --version            Show the version
   --log-level <level>      ${LOG_LEVELS.join(', ')} (default: ${DEFAULT_LOG_LEVEL})
+  -v, --verbose            Same as --log-level debug
+  --org <slug>             Organization (overrides SENTRY_ORG)
+  --project <slug>         Project, or <org>/<project> (overrides SENTRY_PROJECT)
 
 Exit codes:
   0  success

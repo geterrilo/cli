@@ -15,7 +15,8 @@ Errilo's CLI: a drop-in replacement for Sentry CLI (latest major, v4 today) plus
 ## Layout
 
 - `src/main.ts`: entry point, sets the process exit code.
-- `src/cli.ts`: `run(argv, io)` parses global options (`--help`, `--version`, `--log-level`) and dispatches to a command. Never throws.
+- `src/cli.ts`: `run(argv, io, options)` parses global options (`--help`, `--version`, `--log-level`, `-v`, `--org`, `--project`) and dispatches to a command. Never throws. `options` injects `env`, `cwd` and `homeDir` for tests.
+- `src/config.ts`: resolves URL, token, org and project like Sentry CLI v4 (flags, `ERRILO_*`, `SENTRY_*`, `.sentryclirc` walked up then `~`, default URL). Commands read it through `context.config()`, lazily. Every value keeps its source, shown by `info`.
 - `src/commands/`: one file per command, registered in `src/commands/index.ts`. A command implements `Command` (`src/commands/types.ts`) and returns its exit code, or throws `CliError` / `UsageError` (`src/errors.ts`).
 - `src/exit-codes.ts`: 0 success, 1 error, 2 usage. Keep the README table in sync.
 - `src/logger.ts`: logs go to stderr; stdout is for command output only.
