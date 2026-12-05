@@ -14,7 +14,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 - **Tokens never appear** in output, error messages or debug logs.
 - **Conventional Commits in English** (enforced by commitlint in CI). SemVer from `0.1.0`; version and changelog are generated from commits.
 - **Oxlint lints, Biome formats.** Biome's linter stays disabled (`biome.json`); lint rules go in `.oxlintrc.json`.
-- **Workflows only get `contents: read`**, except `release.yml` (geterrilo/cli#3): `contents: write` and `pull-requests: write` for release-please, `contents: write` and `id-token: write` for the publish job, which runs no code of the repository. No secrets in the repository.
+- **Workflows only get `contents: read`**, except `release.yml` (geterrilo/cli#3): `contents: write` and `pull-requests: write` for release-please, `contents: write` and `id-token: write` for the publish job, `packages: write` for the docker job; neither runs code of the repository. No secrets in the repository.
 - **No AI attribution**: no `Co-Authored-By` trailer for an AI, no "Generated with..." line in commits, issues or pull requests. The person who submits the change is responsible for it.
 
 ## Layout
@@ -37,8 +37,9 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 - `src/logger.ts`: logs go to stderr; stdout is for command output only.
 - `test/`: `bun test`. `runCli()` in `test/helpers.ts` runs the CLI in process and captures stdout, stderr and the exit code. `test/mock-errilo.ts` is a local Errilo (chunk upload, releases, recorded requests, unzipped bundles).
 - `scripts/build.ts`: `bun build --compile` for linux-x64, linux-arm64, darwin-x64, darwin-arm64, windows-x64 (x64 in baseline builds, for older CPUs). The binaries never load the `.env` nor the `bunfig.toml` of the directory they run in (`--no-compile-autoload-*`). `scripts/check-binaries.ts` checks that no build data (environment, checkout path) is embedded; `scripts/smoke-binary.ts` runs the binary of the machine.
-- Releases: `release-please-config.json` and `.release-please-manifest.json`; `.github/workflows/release.yml` (the only workflow with `contents: write` and `id-token: write`). `scripts/npm-packages.ts` builds the npm packages in `npm-dist/` (`@errilo/cli`, the launcher `npm/cli/bin/errilo-cli.js`, plus one `@errilo/cli-<platform>` per binary, as optional dependencies); `scripts/check-npm-packages.ts` checks their contents and runs `errilo-cli --version` after an `npm install`.
+- Releases: `release-please-config.json` and `.release-please-manifest.json`; `.github/workflows/release.yml` (the only workflow with `contents: write`, `id-token: write` and `packages: write`). `scripts/npm-packages.ts` builds the npm packages in `npm-dist/` (`@errilo/cli`, the launcher `npm/cli/bin/errilo-cli.js`, plus one `@errilo/cli-<platform>` per binary, as optional dependencies); `scripts/check-npm-packages.ts` checks their contents and runs `errilo-cli --version` after an `npm install`.
 - `install/install.sh` (POSIX sh) and `install/install.ps1`: install the binary of a release, checked against `SHA256SUMS`, without sudo and without writing anywhere but the install directory; attached to every GitHub Release. `scripts/test-install.sh` tests `install.sh` against the binaries of `dist/` (CI).
+- `docker/Dockerfile`: the image of GHCR (distroless/cc pinned by digest, user 65532, `WORKDIR /work`, no `RUN`). `scripts/docker-context.sh` builds its context from `dist/` (only the two Linux binaries and the Dockerfile), `scripts/test-docker.sh` checks the image (CI and release build).
 - `test/fixtures/`: real Vite and webpack bundles, never edited (excluded from Biome and Oxlint). See its README.
 
 ## Tickets and tests

@@ -2,13 +2,15 @@
 # of `main` (SemVer from Conventional Commits, CHANGELOG.md). Merging it creates the tag and the
 # GitHub Release; the build job then builds and checks everything from that tag, read-only, and
 # the publish job attaches the binaries and SHA256SUMS and publishes the npm packages once
-# `vars.NPM_PUBLISH` is `true` (npm trusted publishing, no long-lived token).
+# `vars.NPM_PUBLISH` is `true` (npm trusted publishing, no long-lived token). The docker job pushes
+# the image to GHCR (ghcr.io/geterrilo/cli:<version> and :latest, amd64 and arm64).
 #
-# This is the only workflow with `contents: write` and `id-token: write`, and it publishes only
+# This is the only workflow with `contents: write`, `id-token: write` and `packages: write`, and it publishes only
 # when a release has just been created. The publish job runs no code of the repository nor of
 # its dependencies: it only receives the files the build job checked. A published version is
 # never overwritten: GitHub refuses an asset that exists (no --clobber), npm refuses a version
-# that exists.
+# that exists. The docker job builds from the checked context (the two Linux binaries and the
+# Dockerfile, which runs nothing) and runs no code of the repository either.
 
 name: Release
 
@@ -89,6 +91,11 @@ jobs:
       - name: Install scripts against this release
         run: sh scripts/test-install.sh "$(bun -e 'console.log(require("./package.json").version)')"
 
+      - name: Docker context, and the image it builds
+        run: |
+          sh scripts/docker-context.sh dist docker-context
+          sh scripts/test-docker.sh docker-context "$(bun -e 'console.log(require("./package.json").version)')"
+
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: release
@@ -96,6 +103,7 @@ jobs:
             dist/
             npm-dist/
             install/
+            docker-context/
           if-no-files-found: error
           retention-days: 7
 
@@ -160,3 +168,47 @@ jobs:
             echo "$tarball is available"
           done
           publish npm-dist/cli/
+
+  docker:
+    name: Docker image ${{ needs.release-please.outputs.tag }}
+    needs: [release-please, build, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+
+      - uses: docker/setup-buildx-action@v4.4.1
+
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # A version already on GHCR (a rerun) is never pushed again; only a new one moves :latest.
+      - name: Version of the image
+        id: version
+        run: |
+          version=${TAG#v}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if docker buildx imagetools inspect "ghcr.io/geterrilo/cli:$version" > /dev/null 2>&1; then
+            echo "ghcr.io/geterrilo/cli:$version is already published, skipped"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # No RUN in the Dockerfile: the arm64 image is built without emulation.
+      - uses: docker/build-push-action@v7.4.0
+        if: steps.version.outputs.published != 'true'
+        with:
+          context: docker-context
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/geterrilo/cli:${{ steps.version.outputs.version }}
+            ghcr.io/geterrilo/cli:latest
