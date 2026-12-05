@@ -2,7 +2,7 @@
 
 Issues and specs for this repo live as GitHub issues of `geterrilo/cli`. Use the `gh` CLI for all operations. Issues are written in French.
 
-Each issue belongs to lot 39, whose epic is [geterrilo/docs#109](https://github.com/geterrilo/docs/issues/109); the decisions are in ADR-0016 (`adr/0016-errilo-cli.md` of geterrilo/docs). Commits are pushed to `main` without pull requests.
+The decisions are in ADR-0016 (`adr/0016-errilo-cli.md` of geterrilo/docs). Commits are pushed to `main` without pull requests.
 
 ## Conventions
 

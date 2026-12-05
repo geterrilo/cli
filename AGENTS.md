@@ -4,7 +4,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 
 ## Project
 
-`errilo-cli`: Errilo's CLI, a drop-in replacement for Sentry CLI (latest major, v4 today) plus commands Sentry does not have. Decisions: ADR-0016 in geterrilo/docs (`adr/0016-errilo-cli.md`). Roadmap: geterrilo/docs#109 (lot 39). Public repository, MIT.
+`errilo-cli`: Errilo's CLI, a drop-in replacement for Sentry CLI (latest major, v4 today) plus commands Sentry does not have. Decisions: ADR-0016 in geterrilo/docs (`adr/0016-errilo-cli.md`). Public repository, MIT.
 
 ## Hard rules
 
