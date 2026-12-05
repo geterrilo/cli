@@ -97,7 +97,7 @@ describe('ingest', () => {
     ])
     expect(result.code).toBe(0)
     expect(result.stdout).toBe(
-      `Read 3 lines, 2 errors, 1 ignored (1 below error level, 0 not a JSON log line), 2 sent to ${errilo.url}/42, 0 refused\n`,
+      `Read 3 lines, 2 errors, 1 ignored (1 below error level, 0 not a log line), 2 sent to ${errilo.url}/42, 0 refused\n`,
     )
     expect(errilo.envelopes).toHaveLength(2)
     const [first, second] = errilo.envelopes
@@ -171,7 +171,7 @@ describe('ingest', () => {
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ level: 'error', message: 'request failed' })
     expect(result.stderr).toBe(
-      'Read 2 lines, 1 error, 1 ignored (0 below error level, 1 not a JSON log line), nothing sent (dry run)\n',
+      'Read 2 lines, 1 error, 1 ignored (0 below error level, 1 not a log line), nothing sent (dry run)\n',
     )
     expect(errilo.requests).toHaveLength(0)
     await ingest([logFile(PINO_ERROR), '--dsn', dsn(), '--dry-run'])
@@ -185,6 +185,235 @@ describe('ingest', () => {
     await ingest([file], { ERRILO_DSN: dsn(), SENTRY_DSN: other })
     await ingest([file], { SENTRY_DSN: other })
     expect(errilo.envelopes.map((envelope) => envelope.projectId)).toEqual(['42', '7'])
+  })
+})
+
+const FIXTURES = join(import.meta.dir, 'fixtures')
+
+type SentEvent = {
+  platform: string
+  level: string
+  message?: string
+  exception: {
+    values: {
+      type: string
+      value: string
+      stacktrace?: {
+        frames: { filename: string; function?: string; lineno?: number; in_app: boolean }[]
+      }
+    }[]
+  }
+}
+
+const sentEvents = () => errilo.envelopes.map((envelope) => envelope.event as SentEvent)
+const frameNames = (event: SentEvent, index = -1) =>
+  event.exception.values
+    .at(index)
+    ?.stacktrace?.frames.map((frame) => `${frame.function} ${frame.filename}:${frame.lineno}`)
+
+describe('Python and PHP text traces', () => {
+  test('FastAPI: one event per traceback, chained exceptions, frames and files', async () => {
+    start()
+    const result = await ingest([
+      join(FIXTURES, 'fastapi.log'),
+      '--dsn',
+      dsn(),
+      '--release',
+      '2.0.0',
+    ])
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('3 errors')
+    expect(result.stdout).toContain('3 sent')
+    const [first, chained, third] = sentEvents()
+    expect(first).toMatchObject({ platform: 'python', level: 'error', release: '2.0.0' })
+    expect(first?.exception.values).toHaveLength(1)
+    expect(first?.exception.values[0]).toMatchObject({ type: 'KeyError', value: '42' })
+    expect(frameNames(first as SentEvent)).toEqual([
+      'run_asgi /usr/local/lib/python3.12/site-packages/uvicorn/protocols/http/httptools_impl.py:409',
+      'app /usr/local/lib/python3.12/site-packages/fastapi/routing.py:301',
+      'read_user /app/main.py:18',
+      'find /app/users.py:9',
+    ])
+    const frames = first?.exception.values[0]?.stacktrace?.frames ?? []
+    expect(frames.map((frame) => frame.in_app)).toEqual([false, false, true, true])
+    expect(frames.at(-1)).toMatchObject({ context_line: 'return USERS[user_id]' })
+    // Oldest exception first, the one that ended the request last.
+    expect(chained?.exception.values.map((value) => value.type)).toEqual([
+      'json.decoder.JSONDecodeError',
+      'ValueError',
+    ])
+    // The standard library is not the app either.
+    expect(chained?.exception.values[0]?.stacktrace?.frames.map((frame) => frame.in_app)).toEqual([
+      true,
+      false,
+    ])
+    expect(frameNames(chained as SentEvent)).toEqual([
+      'app /usr/local/lib/python3.12/site-packages/fastapi/routing.py:301',
+      'read_order /app/main.py:25',
+      'load /app/orders.py:14',
+    ])
+    // Same frames as the first traceback: Errilo groups them into one issue.
+    expect(frameNames(third as SentEvent)).toEqual(frameNames(first as SentEvent))
+  })
+
+  test('Laravel: the [stacktrace] of the context becomes the frames, each with its function', async () => {
+    start()
+    const result = await ingest([join(FIXTURES, 'laravel.log'), '--dsn', dsn()])
+    expect(result.code).toBe(0)
+    // Only the INFO and WARNING lines are left: the closing lines of a record belong to its trace.
+    expect(result.stdout).toContain('4 errors, 2 ignored (0 below error level, 2 not a log line)')
+    const [division, error, again, fatal] = sentEvents()
+    expect(division).toMatchObject({ platform: 'php', level: 'error', logger: 'monolog' })
+    // The log message repeats the exception: it is not kept twice.
+    expect(division?.message).toBeUndefined()
+    expect(division?.exception.values[0]).toMatchObject({
+      type: 'DivisionByZeroError',
+      value: 'Division by zero',
+    })
+    expect(frameNames(division as SentEvent)).toEqual([
+      'undefined /var/www/html/public/index.php:51',
+      'Illuminate\\Foundation\\Http\\Kernel->handle /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php:43',
+      'Illuminate\\Routing\\Controller->callAction /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Controller.php:54',
+      'App\\Http\\Controllers\\InvoiceController->show /var/www/html/app/Http/Controllers/InvoiceController.php:22',
+      'App\\Services\\Invoice->average /var/www/html/app/Services/Invoice.php:31',
+    ])
+    expect(division?.exception.values[0]?.stacktrace?.frames.map((frame) => frame.in_app)).toEqual([
+      true,
+      false,
+      false,
+      true,
+      true,
+    ])
+    expect(error?.exception.values[0]).toMatchObject({ type: 'Error' })
+    expect(error?.message).toBeUndefined()
+    expect(frameNames(again as SentEvent)?.at(-1)).toBe(frameNames(division as SentEvent)?.at(-1))
+    expect(fatal).toMatchObject({ level: 'fatal', logger: 'php' })
+    expect(fatal?.exception.values[0]).toMatchObject({
+      type: 'RuntimeException',
+      value: 'Queue connection refused',
+    })
+    expect(frameNames(fatal as SentEvent)).toEqual([
+      'undefined /var/www/html/artisan:35',
+      'App\\Jobs\\SendMail->handle /var/www/html/app/Jobs/SendMail.php:20',
+    ])
+  })
+
+  test('Symfony: a one-line Monolog record with its exception, below error level ignored', async () => {
+    start()
+    const result = await ingest([
+      logFile(
+        '[2026-12-05T10:00:00.123456+00:00] request.CRITICAL: Uncaught PHP Exception RuntimeException: "Stock is empty" at /srv/app/src/Controller/CartController.php line 40 {"exception":"[object] (RuntimeException(code: 0): Stock is empty at /srv/app/src/Controller/CartController.php:40)"} []',
+        '[2026-12-05T10:00:01.000000+00:00] app.WARNING: Cart abandoned {"exception":"[object] (LogicException(code: 0): x at /srv/app/src/Cart.php:3)"} []',
+      ),
+      '--dsn',
+      dsn(),
+    ])
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('Read 2 lines, 1 error, 1 ignored')
+    const [event] = sentEvents()
+    expect(event).toMatchObject({ platform: 'php', level: 'fatal', timestamp: 1796464800.123 })
+    expect(event?.message).toContain('Uncaught PHP Exception RuntimeException')
+    expect(frameNames(event as SentEvent)).toEqual([
+      'undefined /srv/app/src/Controller/CartController.php:40',
+    ])
+  })
+
+  test('a traceback at the end of the file, JSON lines and traces in one file, --dry-run', async () => {
+    start()
+    const result = await ingest([
+      logFile(
+        PINO_ERROR,
+        'Traceback (most recent call last):',
+        '  File "/app/job.py", line 3, in <module>',
+        'RuntimeError',
+      ),
+      '--dry-run',
+    ])
+    expect(result.code).toBe(0)
+    const events = result.stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as SentEvent)
+    expect(events.map((event) => event.platform)).toEqual(['node', 'python'])
+    expect(events[1]?.exception.values[0]).toMatchObject({ type: 'RuntimeError', value: '' })
+    expect(result.stderr).toContain('Read 4 lines, 2 errors, 0 ignored')
+    expect(errilo.requests).toHaveLength(0)
+  })
+
+  test('Laravel: [previous exception] blocks become chained exceptions, oldest first', async () => {
+    start()
+    const result = await ingest([
+      logFile(
+        '[2026-12-05 10:00:07] production.ERROR: Connection refused {"exception":"[object] (Illuminate\\\\Database\\\\QueryException(code: 2002): Connection refused (Connection: mysql) at /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php:825)',
+        '[stacktrace]',
+        "#0 /var/www/html/app/Repositories/Users.php(14): Illuminate\\\\Database\\\\Connection->select('select')",
+        '#1 {main}',
+        '',
+        '[previous exception] [object] (PDOException(code: 2002): SQLSTATE[HY000] [2002] Connection refused at /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php:65)',
+        '[stacktrace]',
+        "#0 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php(65): PDO->__construct('mysql:host=db')",
+        '#1 {main}',
+        '"} ',
+      ),
+      '--dry-run',
+    ])
+    const [event] = result.stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as SentEvent)
+    expect(event?.exception.values.map((value) => value.type)).toEqual([
+      'PDOException',
+      'Illuminate\\Database\\QueryException',
+    ])
+    expect(frameNames(event as SentEvent)).toEqual([
+      'undefined /var/www/html/app/Repositories/Users.php:14',
+      'Illuminate\\Database\\Connection->select /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php:825',
+    ])
+    expect(frameNames(event as SentEvent, 0)?.at(-1)).toBe(
+      'PDO->__construct /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php:65',
+    )
+    // Laravel writes the date in the zone of the app: read as UTC, not in the zone of this machine.
+    expect(event).toMatchObject({ timestamp: 1796464807 })
+    expect(result.stderr).toContain('Read 9 lines, 1 error, 0 ignored')
+  })
+
+  test('a truncated traceback ends at the next log line, which keeps its own meaning', async () => {
+    start()
+    const result = await ingest([
+      logFile(
+        'INFO started',
+        '',
+        'Traceback (most recent call last):',
+        '  File "/app/job.py", line 3, in run',
+        '2026-12-05 10:00:00 INFO next job',
+        PINO_ERROR,
+      ),
+      '--dry-run',
+    ])
+    const events = result.stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as SentEvent)
+    expect(events.map((event) => event.platform)).toEqual(['python', 'node'])
+    expect(events[0]?.exception.values).toHaveLength(1)
+    expect(events[0]?.exception.values[0]?.type).toBe('Exception')
+    // Not the line before the blank one: the message of a traceback is the line just before it.
+    expect(events[0]?.message).toBeUndefined()
+    expect(result.stderr).toContain(
+      'Read 5 lines, 2 errors, 2 ignored (0 below error level, 2 not a log line)',
+    )
+  })
+
+  test('only the DSN is called, without the access token', async () => {
+    start()
+    const result = await ingest(
+      [join(FIXTURES, 'fastapi.log'), join(FIXTURES, 'laravel.log'), '--dsn', dsn()],
+      { SENTRY_LOG_LEVEL: 'debug' },
+    )
+    expect(errilo.requests.length).toBeGreaterThan(0)
+    for (const request of errilo.requests) expect(request.path).toBe('/api/42/envelope/')
+    expect(JSON.stringify(errilo.requests)).not.toContain(TOKEN)
+    expect(result.stdout + result.stderr).not.toContain(TOKEN)
   })
 })
 

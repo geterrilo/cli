@@ -6,6 +6,7 @@ import { ExitCode } from '../exit-codes.ts'
 import { type Dsn, parseDsn } from '../ingest/dsn.ts'
 import { detectFormat, FORMATS, type Format, toEvent } from '../ingest/formats.ts'
 import { sendEvent } from '../ingest/send.ts'
+import { TraceScanner } from '../ingest/text-traces.ts'
 import type { Command, CommandContext } from './types.ts'
 
 /** A longer line is not a log line errilo-cli sends (Errilo refuses events over 1 MiB). */
@@ -13,9 +14,13 @@ const MAX_LINE_BYTES = 512 * 1024
 
 const HELP = `Usage: errilo-cli ingest <file>... [options]
 
-Read existing JSON logs (pino, winston, bunyan: one JSON object per line) and send their errors to
-Errilo, without installing an SDK. Only error and fatal lines are sent, with their stack trace,
-original timestamp and the other fields in 'extra'; info, debug and warn lines never are.
+Read existing logs and send their errors to Errilo, without installing an SDK:
+- JSON logs (pino, winston, bunyan: one JSON object per line). Only error and fatal lines are sent,
+  with their stack trace, original timestamp and the other fields in 'extra'; info, debug and warn
+  lines never are.
+- Python tracebacks (chained exceptions included) and PHP stack traces in text: Laravel and
+  Symfony (Monolog, ERROR and above), 'PHP Fatal error: Uncaught ...'. One event per trace, with
+  its frames and files.
 
 Options:
   --dsn <dsn>                The DSN of the project (default: ERRILO_DSN, then SENTRY_DSN)
@@ -38,7 +43,7 @@ interface Counts {
 
 export const ingestCommand: Command = {
   name: 'ingest',
-  summary: 'Send the errors of JSON logs (pino, winston, bunyan) to Errilo, without an SDK',
+  summary: 'Send the errors of logs (JSON, Python and PHP traces) to Errilo, without an SDK',
   help: HELP,
   async run(args, context) {
     const { values, positionals } = parseCommandArgs('ingest', args, {
@@ -63,56 +68,67 @@ export const ingestCommand: Command = {
     let quota: string | undefined
     const reasons = new Map<string, number>()
 
+    /** Counts, prints (dry run) or sends one event. */
+    const handle = async (event: Record<string, unknown>) => {
+      counts.errors++
+      if (dryRun) {
+        context.io.stdout(`${JSON.stringify(event)}\n`)
+        return
+      }
+      if (quota) {
+        counts.refused++
+        return
+      }
+      const result = await sendEvent(dsn as Dsn, event, context.logger, context.sleep)
+      if (result.status === 'sent') {
+        counts.sent++
+        return
+      }
+      counts.refused++
+      reasons.set(result.reason, (reasons.get(result.reason) ?? 0) + 1)
+      if (result.status === 'quota') {
+        quota = result.reason
+        context.logger.warn(
+          'the quota of the organization is exceeded: the remaining errors are not sent',
+        )
+      }
+    }
+    const eventOptions = { release: values.release, environment: values.environment }
+
     for (const file of positionals) {
+      // Python tracebacks and PHP stack traces span several text lines: a scanner per file.
+      const scanner = new TraceScanner(eventOptions)
       const lines = createInterface({
         input: createReadStream(file),
         crlfDelay: Number.POSITIVE_INFINITY,
       })
       for await (const line of lines) {
-        if (line.trim() === '') continue
-        counts.lines++
-        const record = parseLine(line)
+        const blank = line.trim() === ''
+        if (!blank) counts.lines++
+        const record = blank ? undefined : parseLine(line)
         const lineFormat = record && (format === 'auto' ? detectFormat(record) : (format as Format))
         if (!record || !lineFormat) {
-          counts.notLog++
+          const { events, consumed } = scanner.push(line)
+          for (const event of events) await handle(event)
+          if (!consumed && !blank) counts.notLog++
           continue
         }
-        const conversion = toEvent(record, lineFormat, {
-          release: values.release,
-          environment: values.environment,
-        })
+        // A JSON log line ends the text trace still open, so the events keep the order of the file.
+        for (const event of scanner.end()) await handle(event)
+        const conversion = toEvent(record, lineFormat, eventOptions)
         if (conversion.kind === 'ignored') {
           counts.belowError++
           continue
         }
-        counts.errors++
-        if (dryRun) {
-          context.io.stdout(`${JSON.stringify(conversion.event)}\n`)
-          continue
-        }
-        if (quota) {
-          counts.refused++
-          continue
-        }
-        const result = await sendEvent(dsn as Dsn, conversion.event, context.logger, context.sleep)
-        if (result.status === 'sent') counts.sent++
-        else {
-          counts.refused++
-          reasons.set(result.reason, (reasons.get(result.reason) ?? 0) + 1)
-          if (result.status === 'quota') {
-            quota = result.reason
-            context.logger.warn(
-              'the quota of the organization is exceeded: the remaining errors are not sent',
-            )
-          }
-        }
+        await handle(conversion.event)
       }
+      for (const event of scanner.end()) await handle(event)
     }
 
     const summary = [
       `Read ${counts.lines} line${counts.lines === 1 ? '' : 's'}`,
       `${counts.errors} error${counts.errors === 1 ? '' : 's'}`,
-      `${counts.belowError + counts.notLog} ignored (${counts.belowError} below error level, ${counts.notLog} not a JSON log line)`,
+      `${counts.belowError + counts.notLog} ignored (${counts.belowError} below error level, ${counts.notLog} not a log line)`,
     ]
     if (dryRun) summary.push('nothing sent (dry run)')
     else summary.push(`${counts.sent} sent to ${(dsn as Dsn).display}`, `${counts.refused} refused`)

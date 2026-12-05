@@ -1,0 +1,29 @@
+[2026-12-05 10:00:00] production.INFO: Order 12 paid
+[2026-12-05 10:00:03] production.ERROR: Division by zero {"userId":7,"exception":"[object] (DivisionByZeroError(code: 0): Division by zero at /var/www/html/app/Services/Invoice.php:31)
+[stacktrace]
+#0 /var/www/html/app/Http/Controllers/InvoiceController.php(22): App\\Services\\Invoice->average(Array)
+#1 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\\Http\\Controllers\\InvoiceController->show('12')
+#2 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): Illuminate\\Routing\\Controller->callAction('show', Array)
+#3 /var/www/html/public/index.php(51): Illuminate\\Foundation\\Http\\Kernel->handle(Object(Illuminate\\Http\\Request))
+#4 {main}
+"}
+[2026-12-05 10:00:04] production.WARNING: Slow query (1203 ms)
+[2026-12-05 10:00:05] production.ERROR: Call to a member function name() on null {"request":{"path":"/orders/12"},"exception":"[object] (Error(code: 0): Call to a member function name() on null at /var/www/html/app/Models/Order.php:48)
+[stacktrace]
+#0 /var/www/html/app/Http/Controllers/OrderController.php(17): App\\Models\\Order->customerName()
+#1 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\\Http\\Controllers\\OrderController->show('12')
+#2 /var/www/html/public/index.php(51): Illuminate\\Foundation\\Http\\Kernel->handle(Object(Illuminate\\Http\\Request))
+#3 {main}
+"}
+[2026-12-05 10:00:09] production.ERROR: Division by zero {"userId":9,"exception":"[object] (DivisionByZeroError(code: 0): Division by zero at /var/www/html/app/Services/Invoice.php:31)
+[stacktrace]
+#0 /var/www/html/app/Http/Controllers/InvoiceController.php(22): App\\Services\\Invoice->average(Array)
+#1 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\\Http\\Controllers\\InvoiceController->show('13')
+#2 /var/www/html/public/index.php(51): Illuminate\\Foundation\\Http\\Kernel->handle(Object(Illuminate\\Http\\Request))
+#3 {main}
+"}
+PHP Fatal error:  Uncaught RuntimeException: Queue connection refused in /var/www/html/app/Jobs/SendMail.php:20
+Stack trace:
+#0 /var/www/html/artisan(35): App\Jobs\SendMail->handle()
+#1 {main}
+  thrown in /var/www/html/app/Jobs/SendMail.php on line 20

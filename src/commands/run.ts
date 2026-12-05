@@ -3,6 +3,7 @@ import { CliError, UsageError } from '../errors.ts'
 import { type Dsn, parseDsn } from '../ingest/dsn.ts'
 import { sendEvent } from '../ingest/send.ts'
 import { parseStack } from '../ingest/stack.ts'
+import { TraceScanner } from '../ingest/text-traces.ts'
 import { VERSION } from '../version.ts'
 import type { Command, CommandContext } from './types.ts'
 
@@ -20,7 +21,8 @@ SDK. stdin and stdout go straight to the command; stderr is shown as it comes an
 are kept. errilo-cli exits with the command's exit code, always.
 
 When the command fails (exit code other than 0), one event is sent with the command, its exit
-code, its duration and the end of stderr (a Node.js stack trace there becomes the exception).
+code, its duration and the end of stderr (a Node.js stack trace, a Python traceback or a PHP
+stack trace there becomes the exception).
 Nothing is sent when it succeeds. The environment of the command is never sent, and the value of
 what looks like a secret is masked in the command line (best effort): values of --token,
 --password... options, NAME=value words, credentials in URLs, Authorization headers.
@@ -145,6 +147,14 @@ class Tail {
   }
 }
 
+/** The last Python traceback or PHP stack trace of stderr, as `platform` and `exception`. */
+function textTraceOf(stderr: string): { platform: unknown; exception: unknown } | undefined {
+  const scanner = new TraceScanner()
+  const events = stderr.split(/\r?\n/).flatMap((line) => scanner.push(line).events)
+  const last = [...events, ...scanner.end()].at(-1)
+  return last && { platform: last.platform, exception: last.exception }
+}
+
 /** The last Node.js stack trace of stderr: a line that names an error, then `at ...` lines. */
 function stackOf(stderr: string) {
   const lines = stderr.split('\n')
@@ -243,6 +253,9 @@ export const runCommand: Command = {
       if (stack.frames.length > 0) exception.stacktrace = { frames: stack.frames }
       event.exception = { values: [exception] }
       event.fingerprint = undefined
+    } else {
+      const trace = textTraceOf(stderr)
+      if (trace) Object.assign(event, trace, { fingerprint: undefined })
     }
     if (options.release) event.release = options.release
     if (options.environment) event.environment = options.environment

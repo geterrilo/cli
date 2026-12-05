@@ -90,6 +90,43 @@ describe('run', () => {
     })
   })
 
+  test('a Python traceback in stderr becomes the exception', async () => {
+    const mock = start()
+    const traceback = [
+      'Traceback (most recent call last):',
+      '  File "/app/migrate.py", line 8, in <module>',
+      '    main()',
+      '  File "/app/migrate.py", line 5, in main',
+      '    raise RuntimeError("table locked")',
+      'RuntimeError: table locked',
+    ].join('\\n')
+    await run([
+      '--dsn',
+      dsnOf(mock.url),
+      ...script(`console.error('${traceback}'); process.exit(1)`),
+    ])
+    const event = mock.envelopes[0]?.event as Record<string, unknown>
+    expect(event).toMatchObject({
+      platform: 'python',
+      logger: 'errilo-cli.run',
+      exception: {
+        values: [
+          {
+            type: 'RuntimeError',
+            value: 'table locked',
+            stacktrace: {
+              frames: [
+                { function: '<module>', filename: '/app/migrate.py', lineno: 8 },
+                { function: 'main', lineno: 5 },
+              ],
+            },
+          },
+        ],
+      },
+    })
+    expect(event.fingerprint).toBeUndefined()
+  })
+
   test('--lines keeps the last lines of stderr', async () => {
     const mock = start()
     await run([

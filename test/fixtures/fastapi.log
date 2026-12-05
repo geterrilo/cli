@@ -1,0 +1,61 @@
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     172.18.0.1:51234 - "GET /users/1 HTTP/1.1" 200 OK
+INFO:     172.18.0.1:51236 - "GET /users/42 HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/uvicorn/protocols/http/httptools_impl.py", line 409, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/fastapi/routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/main.py", line 18, in read_user
+    return {"user": users.find(user_id)}
+                    ^^^^^^^^^^^^^^^^^^^
+  File "/app/users.py", line 9, in find
+    return USERS[user_id]
+           ~~~~~^^^^^^^^^
+KeyError: 42
+INFO:     172.18.0.1:51240 - "GET /orders/7 HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/app/orders.py", line 12, in load
+    return json.loads(raw)
+           ^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/fastapi/routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/main.py", line 25, in read_order
+    return orders.load(order_id)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/app/orders.py", line 14, in load
+    raise ValueError(f"order {order_id} is corrupted")
+ValueError: order 7 is corrupted
+INFO:     172.18.0.1:51242 - "GET /users/43 HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/uvicorn/protocols/http/httptools_impl.py", line 409, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/fastapi/routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/main.py", line 18, in read_user
+    return {"user": users.find(user_id)}
+                    ^^^^^^^^^^^^^^^^^^^
+  File "/app/users.py", line 9, in find
+    return USERS[user_id]
+           ~~~~~^^^^^^^^^
+KeyError: 43
+INFO:     Shutting down

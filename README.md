@@ -124,18 +124,23 @@ errilo-cli release deploy "$VERSION" production
 
 ### `ingest <file>...`
 
-Try Errilo on your own errors in a minute, without installing an SDK: reads existing JSON logs (pino, winston or bunyan, one JSON object per line) and sends their errors to your project. Only `error` and `fatal` lines are sent, with their stack trace, original timestamp and the other fields in `extra`; `info`, `debug` and `warn` lines never are.
+Try Errilo on your own errors in a minute, without installing an SDK: reads existing logs and sends their errors to your project:
+
+- JSON logs (pino, winston or bunyan, one JSON object per line). Only `error` and `fatal` lines are sent, with their stack trace, original timestamp and the other fields in `extra`; `info`, `debug` and `warn` lines never are.
+- Python tracebacks (chained exceptions included) and PHP stack traces in text: Laravel and Symfony logs (Monolog, `ERROR` and above) and `PHP Fatal error: Uncaught ...`. One event per trace, with its frames and files.
+
+The formats can be mixed in one file.
 
 ```sh
 errilo-cli ingest app.log --dsn "https://<key>@<ingest host>/<project id>"
 errilo-cli ingest app.log --dry-run   # print the events, send nothing
 ```
 
-The DSN comes from `--dsn`, `ERRILO_DSN` or `SENTRY_DSN`; nothing is sent without one. `--format` forces the format (default: detected line by line), `--release` and `--environment` set them on the events. Errilo's rate limits are respected: errilo-cli waits when asked, and stops when the quota of the organization is exceeded. `test/fixtures/pino-demo.log` is a demo file.
+The DSN comes from `--dsn`, `ERRILO_DSN` or `SENTRY_DSN`; nothing is sent without one. `--format` forces the format (default: detected line by line), `--release` and `--environment` set them on the events. Errilo's rate limits are respected: errilo-cli waits when asked, and stops when the quota of the organization is exceeded. `test/fixtures/pino-demo.log`, `fastapi.log` and `laravel.log` are demo files.
 
 ### `run -- <command>`
 
-Report the failures of scripts, jobs and migrations without an SDK: `errilo-cli run` runs the command, passes stdin, stdout and stderr through, and exits with its exit code, always. When the command fails, one event goes to Errilo with the command, its exit code, its duration and the end of stderr (a Node.js stack trace there becomes the exception); nothing is sent when it succeeds.
+Report the failures of scripts, jobs and migrations without an SDK: `errilo-cli run` runs the command, passes stdin, stdout and stderr through, and exits with its exit code, always. When the command fails, one event goes to Errilo with the command, its exit code, its duration and the end of stderr (a Node.js stack trace, a Python traceback or a PHP stack trace there becomes the exception); nothing is sent when it succeeds.
 
 ```sh
 errilo-cli run --dsn "https://<key>@<ingest host>/<project id>" -- node scripts/migrate.js
