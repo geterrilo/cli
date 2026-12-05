@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Env } from '../config.ts'
 import { readDebugIdComment } from '../sourcemap/debug-id.ts'
-import { DEFAULT_EXTENSIONS, scanDirectory } from '../sourcemap/files.ts'
+import { BUILD_DIRECTORIES, DEFAULT_EXTENSIONS, scanDirectory } from '../sourcemap/files.ts'
 import { type Check, check, messageOf } from './check.ts'
 
 /** A Sentry package found in the project, with its installed (or else declared) version. */
@@ -17,8 +17,6 @@ const BUILD_PLUGINS = /^@sentry\/(vite|webpack|rollup|esbuild)-plugin$/
 /** SDKs whose framework integration uploads the source maps at build time. */
 const FRAMEWORK_SDKS =
   /^@sentry\/(nextjs|sveltekit|nuxt|astro|remix|react-router|solidstart|tanstackstart-react|gatsby)$/
-/** Build directories looked for when `--build` is not given, in this order. */
-const BUILD_DIRECTORIES = ['dist', 'build', 'out', '.output', '.next', '.svelte-kit/output']
 
 /** Reads a file of the project, or undefined. Never follows a symbolic link. */
 function readProjectFile(path: string): string | undefined {

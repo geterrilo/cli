@@ -6,6 +6,9 @@ import { CliError } from '../errors.ts'
 /** Same default as Sentry CLI v4. */
 export const DEFAULT_EXTENSIONS = ['.js', '.cjs', '.mjs']
 
+/** Usual build directories of JavaScript tools, looked for by `doctor` and `dev`. */
+export const BUILD_DIRECTORIES = ['dist', 'build', 'out', '.output', '.next', '.svelte-kit/output']
+
 export interface ScanOptions {
   extensions: readonly string[]
   /** gitignore-style patterns, relative to the scanned directory. */

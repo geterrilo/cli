@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`.
+> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -159,6 +159,18 @@ errilo-cli doctor --json
 ```
 
 It checks the configuration (and where each value comes from), that the URL answers and is Errilo, that the token is accepted and can upload to the organization (`project:releases`), that the project exists (with the `project:read` scope; without it, a warning), the DSN (an Errilo one, not a Sentry one), the Sentry SDK of the project and its version (npm, pip, Composer), the build plugin, the source maps and debug IDs of the build (`--build <dir>`, default: `dist`, `build`, `out`...), and the installed Sentry CLI (its version is read, it is never run). Exits with 1 when a check fails (✗); a warning (!) may be fine, depending on the project. Requests only go to the configured Errilo, and to the DSN with `--send-test`: no event is sent without it.
+
+### `dev`
+
+See the errors of your app in the terminal while you develop, with no account, no quota and nothing sent anywhere:
+
+```sh
+errilo-cli dev
+# errilo-cli dev listens on http://127.0.0.1:8031
+# Give this DSN to your app: SENTRY_DSN=http://errilolocal@127.0.0.1:8031/1
+```
+
+A local server takes the events of any Sentry SDK (envelopes, gzip included) and prints each error: message, request, the frames of the app (newest first, dependencies folded), the exceptions it came from and the last breadcrumbs. Frames of a minified build are mapped back to the source when its source maps are found (`--build <dir>`, repeatable; default: `dist`, `build`, `out`...), by debug ID or by path. Options: `--port` (default 8031, `0` for any free port), `--host` (default `127.0.0.1`, this machine only). Events are never kept nor sent to Errilo.
 
 ## Development
 
