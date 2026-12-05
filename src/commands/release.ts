@@ -1,21 +1,10 @@
 import { parseCommandArgs, splitList } from '../args.ts'
-import type { Config } from '../config.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient } from '../http.ts'
+import { parseReleaseRef, type Release, releasesPath } from './release-common.ts'
+import { SET_COMMITS_HELP, setCommits } from './release-set-commits.ts'
 import type { Command, CommandContext } from './types.ts'
-
-/** What errilo-cli reads of a release returned by Errilo (Sentry's release format). */
-interface Release {
-  version: string
-  url?: string | null
-  dateCreated?: string | null
-  dateReleased?: string | null
-  lastEvent?: string | null
-  newGroups?: number | null
-  ref?: string | null
-  projects?: { slug: string }[]
-}
 
 const CREATE_HELP = `Usage: errilo-cli release create [<org>/]<version> [options]
 
@@ -53,17 +42,19 @@ const SUBCOMMANDS = {
   create: { help: CREATE_HELP, run: create },
   finalize: { help: FINALIZE_HELP, run: finalize },
   view: { help: VIEW_HELP, run: view },
+  'set-commits': { help: SET_COMMITS_HELP, run: setCommits },
 } as const
 
 export const releaseCommand: Command = {
   name: 'release',
-  summary: 'Create, finalize and view releases',
+  summary: 'Create, finalize, view releases and set their commits',
   help: `Usage: errilo-cli release <subcommand> [options]
 
 Subcommands:
   create [<org>/]<version>    Create a release
   finalize [<org>/]<version>  Finalize a release
   view [<org>/]<version>      Show a release
+  set-commits [<org>/]<version>  Associate commits with a release
 
 Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
   handlesHelp: true,
@@ -74,7 +65,7 @@ Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
       return ExitCode.Success
     }
     if (name === undefined) {
-      throw new UsageError('release needs a subcommand: create, finalize or view')
+      throw new UsageError('release needs a subcommand: create, finalize, view or set-commits')
     }
     const subcommand = SUBCOMMANDS[name as keyof typeof SUBCOMMANDS]
     if (!subcommand) throw new UsageError(`unknown subcommand 'release ${name}'`)
@@ -86,33 +77,10 @@ Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
   },
 }
 
-/** `acme/1.0.0` → organization `acme`, version `1.0.0`; `1.0.0` → the configured organization. */
-function parseReleaseRef(
-  subcommand: string,
-  positionals: readonly string[],
-  config: Config,
-): { org: string; version: string } {
-  if (positionals.length !== 1) {
-    throw new UsageError(`release ${subcommand} takes exactly one version`)
-  }
-  const value = positionals[0] as string
-  const slash = value.indexOf('/')
-  const org = slash > 0 ? value.slice(0, slash) : config.org?.value
-  const version = slash > 0 ? value.slice(slash + 1) : value
-  if (version.trim() === '') throw new UsageError(`release ${subcommand}: the version is empty`)
-  if (!org) throw new CliError('missing organization: set SENTRY_ORG, --org or <org>/<version>')
-  return { org, version }
-}
-
 /** `--json`: the release as Errilo returns it. */
 function printJson(context: CommandContext, release: Release): number {
   context.io.stdout(`${JSON.stringify(release, null, 2)}\n`)
   return ExitCode.Success
-}
-
-function releasesPath(org: string, version?: string): string {
-  const base = `api/0/organizations/${encodeURIComponent(org)}/releases/`
-  return version === undefined ? base : `${base}${encodeURIComponent(version)}/`
 }
 
 function isoDate(value: string, option: string): string {

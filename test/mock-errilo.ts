@@ -21,6 +21,8 @@ export interface MockErriloOptions {
   assembleStates?: string[]
   /** Answer every request with this status and `{ detail }`. */
   failWith?: { status: number; detail: string }
+  /** Answer of `previous-with-commits` (default: `{}`, no previous release with commits). */
+  previousRelease?: Record<string, unknown>
 }
 
 export interface Bundle {
@@ -109,6 +111,9 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
           missingChunks: [],
           detail: state === 'error' ? 'bundle_invalid_manifest' : null,
         })
+      }
+      if (url.pathname.endsWith('/previous-with-commits/')) {
+        return Response.json(options.previousRelease ?? {})
       }
       const release = /^\/api\/0\/organizations\/([^/]+)\/releases\/(?:([^/]+)\/)?$/.exec(
         url.pathname,

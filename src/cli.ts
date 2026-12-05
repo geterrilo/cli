@@ -138,19 +138,21 @@ export async function run(
       return ExitCode.Success
     }
 
+    const cwd = options.cwd ?? process.cwd()
     let config: Config | undefined
     const context = {
       io,
       logger,
       commands,
       env,
+      cwd,
       projectFlags: line.projects,
       sleep: options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms))),
       config: () => {
         config ??= resolveConfig({
           flags: { org: line.org, project: line.project },
           env,
-          cwd: options.cwd ?? process.cwd(),
+          cwd,
           homeDir: options.homeDir ?? homedir(),
         })
         return config

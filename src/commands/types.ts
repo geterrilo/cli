@@ -15,6 +15,8 @@ export interface CommandContext {
   config(): Config
   /** Every `--project` of the command line, in order (the configuration keeps the last one). */
   projectFlags: readonly string[]
+  /** Working directory: where `.sentryclirc` and the git history are read. */
+  cwd: string
   /** Environment variables (`CI`...). */
   env: Env
   /** Waits, between two checks of the server. Replaced in tests. */
