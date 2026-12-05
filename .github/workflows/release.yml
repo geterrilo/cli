@@ -103,7 +103,7 @@ jobs:
     name: Publish ${{ needs.release-please.outputs.tag }}
     needs: [release-please, build]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     permissions:
       contents: write
       id-token: write
@@ -135,13 +135,28 @@ jobs:
         if: vars.NPM_PUBLISH == 'true'
         run: |
           npm install --global npm@11.21.3
-          for package in npm-dist/cli-*/ npm-dist/cli/; do
-            name=$(node -p "require('./$package/package.json').name")
-            version=$(node -p "require('./$package/package.json').version")
+          publish() {
+            name=$(node -p "require('./$1/package.json').name")
+            version=$(node -p "require('./$1/package.json').version")
             # A rerun after a partial publish skips what is already there, never overwrites it.
             if npm view "$name@$version" version > /dev/null 2>&1; then
               echo "$name@$version is already on npm, skipped"
-              continue
+            else
+              npm publish "$1" --access public --provenance
             fi
-            npm publish "$package" --access public --provenance
+          }
+          for package in npm-dist/cli-*/; do publish "$package"; done
+          # The launcher last, once every platform tarball can be downloaded: before that, a fresh
+          # install would get a launcher without its binary (npm skips a missing optional package).
+          for package in npm-dist/cli-*/; do
+            name=$(node -p "require('./$package/package.json').name")
+            version=$(node -p "require('./$package/package.json').version")
+            tarball="https://registry.npmjs.org/$name/-/${name#@errilo/}-$version.tgz"
+            for attempt in $(seq 1 60); do
+              if curl -fsI "$tarball" > /dev/null 2>&1; then break; fi
+              if [ "$attempt" -eq 60 ]; then echo "$tarball is still not available after 20 minutes"; exit 1; fi
+              sleep 20
+            done
+            echo "$tarball is available"
           done
+          publish npm-dist/cli/
