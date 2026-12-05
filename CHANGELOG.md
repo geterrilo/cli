@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/geterrilo/cli/compare/v0.1.0...v0.1.1) (2026-12-05)
+
+
+### Features
+
+* add install scripts for Linux, macOS and Windows ([9830fc1](https://github.com/geterrilo/cli/commit/9830fc13be5e04d32285d5781cf031f18557eda1)), closes [#4](https://github.com/geterrilo/cli/issues/4)
+
 ## 0.1.0 (2026-12-05)
 
 
