@@ -14,7 +14,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 - **Tokens never appear** in output, error messages or debug logs.
 - **Conventional Commits in English** (enforced by commitlint in CI). SemVer from `0.1.0`; version and changelog are generated from commits.
 - **Oxlint lints, Biome formats.** Biome's linter stays disabled (`biome.json`); lint rules go in `.oxlintrc.json`.
-- **Workflows only get `contents: read`** unless a ticket says otherwise. No secrets in the repository.
+- **Workflows only get `contents: read`**, except `release.yml` (geterrilo/cli#3): `contents: write` and `pull-requests: write` for release-please, `contents: write` and `id-token: write` for the publish job, which runs no code of the repository. No secrets in the repository.
 - **No AI attribution**: no `Co-Authored-By` trailer for an AI, no "Generated with..." line in commits, issues or pull requests. The person who submits the change is responsible for it.
 
 ## Layout
@@ -33,12 +33,14 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 - `src/logger.ts`: logs go to stderr; stdout is for command output only.
 - `test/`: `bun test`. `runCli()` in `test/helpers.ts` runs the CLI in process and captures stdout, stderr and the exit code. `test/mock-errilo.ts` is a local Errilo (chunk upload, releases, recorded requests, unzipped bundles).
 - `scripts/build.ts`: `bun build --compile` for linux-x64, linux-arm64, darwin-x64, darwin-arm64, windows-x64 (x64 in baseline builds, for older CPUs). The binaries never load the `.env` nor the `bunfig.toml` of the directory they run in (`--no-compile-autoload-*`). `scripts/check-binaries.ts` checks that no build data (environment, checkout path) is embedded; `scripts/smoke-binary.ts` runs the binary of the machine.
+- Releases: `release-please-config.json` and `.release-please-manifest.json`; `.github/workflows/release.yml` (the only workflow with `contents: write` and `id-token: write`). `scripts/npm-packages.ts` builds the npm packages in `npm-dist/` (`@errilo/cli`, the launcher `npm/cli/bin/errilo-cli.js`, plus one `@errilo/cli-<platform>` per binary, as optional dependencies); `scripts/check-npm-packages.ts` checks their contents and runs `errilo-cli --version` after an `npm install`.
 - `test/fixtures/`: real Vite and webpack bundles, never edited (excluded from Biome and Oxlint). See its README.
 
 ## Tickets and tests
 
 - Issues are GitHub issues of `geterrilo/cli`, read with `gh` (see `docs/agents/issue-tracker.md`). The issue is the spec of a change: its scope, out of scope, acceptance criteria and forbidden cases (`Cas interdits`).
 - One ticket = one command or one building block, with its tests, in one commit with `Closes #<n>`. The maintainer pushes to `main` directly; contributors open a pull request from a fork ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- **Releases**: release-please keeps a release pull request up to date from the commits of `main` (version and `CHANGELOG.md`). Merging it publishes the release: GitHub Release with the binaries and `SHA256SUMS`, then npm. Never edit `CHANGELOG.md` or the version by hand, never republish a version.
 - **`docs/differences-from-sentry-cli.md` is updated in the same commit** as any change to a command or the configuration: every difference from Sentry CLI v4, with its impact (None, Check, Change). Developers and agents read it before switching.
 - Test through `runCli()` (exit code and both streams), not internal functions only. Every forbidden case of the issue has a test.
 - Commands that call Errilo are tested against `test/mock-errilo.ts`; end-to-end checks against a disposable Errilo live in the compatibility suite of geterrilo/errilo.

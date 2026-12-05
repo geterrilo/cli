@@ -8,5 +8,5 @@
   "env": {
     "es2024": true
   },
-  "ignorePatterns": ["node_modules", "dist", "test/fixtures"]
+  "ignorePatterns": ["node_modules", "dist", "npm-dist", "test/fixtures"]
 }

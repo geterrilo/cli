@@ -30,6 +30,10 @@ chore(deps): bump typescript to 7.0.3
 
 Use `feat!:` or a `BREAKING CHANGE:` footer for a change that breaks the command line interface.
 
+## Releases
+
+release-please opens and keeps up to date a release pull request from the commit messages. The maintainer merges it to publish: binaries on the GitHub Release, npm packages with provenance. Do not edit the version or `CHANGELOG.md` by hand.
+
 ## Versions
 
 [SemVer](https://semver.org/), starting at `0.1.0`. While in 0.x, a breaking change bumps the minor version. Version numbers and the changelog are generated from commit messages.

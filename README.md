@@ -13,6 +13,13 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 
 `errilo-cli` is written from Sentry CLI's public documentation and its observed HTTP calls. It contains no code from Sentry CLI, whose license (FSL) forbids its use in a competing product.
 
+## Install
+
+- **npm** (Node.js 18 or later; the binary itself does not need Node.js): `npm install --global @errilo/cli`, or `npx @errilo/cli --version`.
+- **Binary**: download `errilo-cli-<platform>` from the [GitHub Releases](https://github.com/geterrilo/cli/releases) (Linux x64 and arm64, macOS x64 and arm64, Windows x64), check it against `SHA256SUMS`, make it executable. It runs without Node.js, in any CI.
+
+Not published yet: the first release is on its way.
+
 ## Usage
 
 ```

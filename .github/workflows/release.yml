@@ -1,0 +1,143 @@
+# Releases (ADR-0016): release-please keeps a release pull request up to date from the commits
+# of `main` (SemVer from Conventional Commits, CHANGELOG.md). Merging it creates the tag and the
+# GitHub Release; the build job then builds and checks everything from that tag, read-only, and
+# the publish job attaches the binaries and SHA256SUMS and publishes the npm packages once
+# `vars.NPM_PUBLISH` is `true` (npm trusted publishing, no long-lived token).
+#
+# This is the only workflow with `contents: write` and `id-token: write`, and it publishes only
+# when a release has just been created. The publish job runs no code of the repository nor of
+# its dependencies: it only receives the files the build job checked. A published version is
+# never overwritten: GitHub refuses an asset that exists (no --clobber), npm refuses a version
+# that exists.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    name: Build ${{ needs.release-please.outputs.tag }}
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      ERRILO_BUILD_CANARY: sntrys_build_canary_never_embedded
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+
+      - name: Tests
+        run: bun test
+
+      - name: Build every target
+        env:
+          SENTRY_AUTH_TOKEN: ${{ env.ERRILO_BUILD_CANARY }}
+        run: bun run build
+
+      - name: Five binaries, no build data in them
+        run: bun scripts/check-binaries.ts
+
+      - name: Run the Linux x64 binary
+        run: bun scripts/smoke-binary.ts
+
+      - name: npm packages (contents, install, run)
+        run: bun scripts/npm-packages.ts && bun scripts/check-npm-packages.ts
+
+      - name: SHA256SUMS
+        run: cd dist && sha256sum errilo-cli-* > SHA256SUMS
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release
+          path: |
+            dist/
+            npm-dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish ${{ needs.release-please.outputs.tag }}
+    needs: [release-please, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+
+      # Artifacts lose the executable bit.
+      - name: Executable binaries
+        run: chmod 755 dist/errilo-cli-* npm-dist/cli-*/bin/* npm-dist/cli/bin/errilo-cli.js
+
+      - name: Attach the binaries and SHA256SUMS to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: cd dist && gh release upload "$TAG" errilo-cli-* SHA256SUMS
+
+      - uses: actions/setup-node@v7.2.0
+        if: vars.NPM_PUBLISH == 'true'
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # The platform packages first: the launcher depends on them.
+      - name: Publish to npm (trusted publishing, provenance)
+        if: vars.NPM_PUBLISH == 'true'
+        run: |
+          npm install --global npm@11.21.3
+          for package in npm-dist/cli-*/ npm-dist/cli/; do
+            name=$(node -p "require('./$package/package.json').name")
+            version=$(node -p "require('./$package/package.json').version")
+            # A rerun after a partial publish skips what is already there, never overwrites it.
+            if npm view "$name@$version" version > /dev/null 2>&1; then
+              echo "$name@$version is already on npm, skipped"
+              continue
+            fi
+            npm publish "$package" --access public --provenance
+          done

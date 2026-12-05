@@ -72,6 +72,13 @@ jobs:
       - name: Run the Linux x64 binary
         run: bun scripts/smoke-binary.ts
 
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+
+      - name: npm packages (contents, install, run)
+        run: bun scripts/npm-packages.ts && bun scripts/check-npm-packages.ts
+
   commitlint:
     name: Commit messages
     runs-on: ubuntu-24.04
