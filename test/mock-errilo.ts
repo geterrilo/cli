@@ -23,6 +23,8 @@ export interface MockErriloOptions {
   failWith?: { status: number; detail: string }
   /** Answer of `previous-with-commits` (default: `{}`, no previous release with commits). */
   previousRelease?: Record<string, unknown>
+  /** Answers of the envelope endpoint, in order; then 200. */
+  envelopeResponses?: { status: number; error: string; retryAfter?: number; rateLimits?: string }[]
 }
 
 export interface Bundle {
@@ -44,6 +46,14 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
   const bundles: Bundle[] = []
   const states = [...(options.assembleStates ?? ['ok'])]
   const deploys = new Map<string, Record<string, unknown>[]>()
+  const envelopes: {
+    projectId: string
+    auth: string | null
+    header: Record<string, unknown>
+    item: Record<string, unknown>
+    event: Record<string, unknown>
+  }[] = []
+  const envelopeResponses = [...(options.envelopeResponses ?? [])]
   const releases = new Map<string, Record<string, unknown> & { dateReleased: string | null }>()
 
   const server = Bun.serve({
@@ -111,6 +121,30 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
           state,
           missingChunks: [],
           detail: state === 'error' ? 'bundle_invalid_manifest' : null,
+        })
+      }
+      const envelope = /^\/api\/(\d+)\/envelope\/$/.exec(url.pathname)
+      if (envelope && request.method === 'POST') {
+        const [header, item, payload] = (await request.text()).split('\n')
+        envelopes.push({
+          projectId: envelope[1] as string,
+          auth: request.headers.get('x-sentry-auth'),
+          header: JSON.parse(header as string),
+          item: JSON.parse(item as string),
+          event: JSON.parse(payload as string),
+        })
+        const next = envelopeResponses.shift()
+        if (next) {
+          const headers: Record<string, string> = {}
+          if (next.retryAfter !== undefined) headers['retry-after'] = String(next.retryAfter)
+          if (next.rateLimits) headers['x-sentry-rate-limits'] = next.rateLimits
+          return Response.json(
+            { code: next.error, message: `refused: ${next.error}` },
+            { status: next.status, headers },
+          )
+        }
+        return Response.json({
+          id: (JSON.parse(payload as string) as { event_id: string }).event_id,
         })
       }
       const deploysPath = /^\/api\/0\/organizations\/[^/]+\/releases\/([^/]+)\/deploys\/$/.exec(
@@ -183,6 +217,7 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
     bundles,
     chunks,
     releases,
+    envelopes,
     stop: () => server.stop(true),
   }
 }

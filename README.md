@@ -122,6 +122,17 @@ errilo-cli release deploy "$VERSION" production
 
 `set-commits` reads the local git history: without option, the commits since the previous release (or the last 20); `--local`, `--from <ref>`, `--path`, `--initial-depth`, `--commit REPO@[PREV..]SHA` and `--clear` as in Sentry CLI v4. Only metadata is sent: sha, author name, date, message and the paths of the files changed. In CI, fetch the history (`fetch-depth: 0` with `actions/checkout`).
 
+### `ingest <file>...`
+
+Try Errilo on your own errors in a minute, without installing an SDK: reads existing JSON logs (pino, winston or bunyan, one JSON object per line) and sends their errors to your project. Only `error` and `fatal` lines are sent, with their stack trace, original timestamp and the other fields in `extra`; `info`, `debug` and `warn` lines never are.
+
+```sh
+errilo-cli ingest app.log --dsn "https://<key>@<ingest host>/<project id>"
+errilo-cli ingest app.log --dry-run   # print the events, send nothing
+```
+
+The DSN comes from `--dsn`, `ERRILO_DSN` or `SENTRY_DSN`; nothing is sent without one. `--format` forces the format (default: detected line by line), `--release` and `--environment` set them on the events. Errilo's rate limits are respected: errilo-cli waits when asked, and stops when the quota of the organization is exceeded. `test/fixtures/pino-demo.log` is a demo file.
+
 ## Development
 
 Requires [Bun](https://bun.sh) (version in `packageManager` of `package.json`).
