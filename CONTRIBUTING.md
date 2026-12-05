@@ -2,6 +2,8 @@
 
 Thanks for helping. Issues and pull requests are welcome, in English or in French.
 
+**Using an AI coding agent?** It must follow [AGENTS.md](AGENTS.md): hard rules, tests, and the security and code reviews to run before every commit. Most agents read it on their own.
+
 ## Ground rules
 
 - **No code from Sentry CLI.** Sentry CLI is licensed under the FSL, which forbids its use in a competing product. Do not copy, translate or even read its source code to write `errilo-cli`. Work from its public documentation and from the HTTP calls it makes. Command, option and environment variable names are part of its public interface and are reused as is.

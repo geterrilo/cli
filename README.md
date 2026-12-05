@@ -122,7 +122,7 @@ bun run format:check  # Biome
 bun run typecheck
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). AI coding agents follow [AGENTS.md](AGENTS.md).
 
 ## License
 
