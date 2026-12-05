@@ -9,7 +9,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 ## Hard rules
 
 - **Never read, copy or translate Sentry CLI source code** (FSL). Work only from its public documentation and from the HTTP calls observed against a disposable Errilo. Never paste Sentry CLI source in issues, commits or code comments.
-- **Only the latest Sentry CLI syntax** (v4: singular `sourcemap`, `release`). An older syntax gets a `UsageError` naming the v4 command; never an alias of an older syntax. Only the aliases the latest version itself accepts are kept (v4: `sourcemaps` for `sourcemap`), through `Command.aliases`.
+- **Only the latest Sentry CLI syntax** (v4: singular `sourcemap`, `release`). An older syntax gets a `UsageError` naming the v4 command; never an alias of an older syntax. Only the aliases the latest version itself accepts are kept (v4: `sourcemaps` for `sourcemap`, `release new` for `release create`), through `Command.aliases` or the subcommand aliases of a command. The v3 syntax and the v4 commands not covered are explained by `src/compat.ts`, never run.
 - **No telemetry**: requests only go to the configured Errilo URL. The default URL is Errilo's, never `sentry.io`.
 - **Tokens never appear** in output, error messages or debug logs.
 - **Conventional Commits in English** (enforced by commitlint in CI). SemVer from `0.1.0`; version and changelog are generated from commits.
@@ -25,6 +25,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 - `src/commands/`: one file per command, registered in `src/commands/index.ts`. A command implements `Command` (`src/commands/types.ts`) and returns its exit code, or throws `CliError` / `UsageError` (`src/errors.ts`). Commands with subcommands set `handlesHelp` and show their own `--help`.
 - `src/args.ts`: `parseCommandArgs()` (strict `node:util` `parseArgs`, errors as `UsageError`) and `splitList()` for repeatable comma-separated options.
 - `src/sourcemap/`: `files.ts` scans a directory for JS + source map pairs (never follows links, never leaves the directory, a map is a `.map` file that parses as one), `inject.ts` is a pure text-to-text injection, `debug-id.ts` holds the deterministic ID, the `//# debugId=` comment and errilo-cli's own registration snippet, `bundle.ts` builds the artifact bundle (deterministic zip), `upload.ts` runs the chunk upload protocol (options, assemble, chunks, assemble, optional wait).
+- `src/compat.ts`: what to say about a command errilo-cli does not run (Sentry CLI v3 syntax with its v4 equivalent, v4 commands not covered, "did you mean"); it builds messages only, never runs anything, and never shows back an option that looks like a secret.
 - `src/git.ts`: `GitRepository` reads the local history for `release set-commits`, by running `git` without a shell (argument array); a value from the command line or the server never reaches git as an option.
 - `src/commands/release-common.ts`: helpers of the `release` subcommands (`[<org>/]<version>`, release paths). The command context also carries `cwd` (where `.sentryclirc` and the git history are read).
 - `src/http.ts`: `ErriloClient`, the only way to call Errilo: refuses any URL outside the configured origin, redacts the token from errors.

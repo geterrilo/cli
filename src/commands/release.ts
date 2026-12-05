@@ -1,4 +1,5 @@
 import { parseCommandArgs, splitList } from '../args.ts'
+import { explainUnknownSubcommand } from '../compat.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient } from '../http.ts'
@@ -38,6 +39,9 @@ Options:
   -f, --fresh  Accepted for compatibility with Sentry CLI (errilo-cli keeps no cache)
   --json       Print the release as JSON`
 
+/** Subcommand names that Sentry CLI v4 itself accepts (checked with `sentry` 4.2.0). */
+const SUBCOMMAND_ALIASES: Readonly<Record<string, string>> = { new: 'create' }
+
 const SUBCOMMANDS = {
   create: { help: CREATE_HELP, run: create },
   finalize: { help: FINALIZE_HELP, run: finalize },
@@ -56,6 +60,8 @@ Subcommands:
   view [<org>/]<version>      Show a release
   set-commits [<org>/]<version>  Associate commits with a release
 
+'release new' is accepted for 'release create', as in Sentry CLI v4.
+
 Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
   handlesHelp: true,
   run(args, context) {
@@ -67,8 +73,12 @@ Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
     if (name === undefined) {
       throw new UsageError('release needs a subcommand: create, finalize, view or set-commits')
     }
-    const subcommand = SUBCOMMANDS[name as keyof typeof SUBCOMMANDS]
-    if (!subcommand) throw new UsageError(`unknown subcommand 'release ${name}'`)
+    const subcommand = SUBCOMMANDS[(SUBCOMMAND_ALIASES[name] ?? name) as keyof typeof SUBCOMMANDS]
+    if (!subcommand) {
+      throw new UsageError(
+        explainUnknownSubcommand('release', name, rest, Object.keys(SUBCOMMANDS)),
+      )
+    }
     if (rest.includes('--help')) {
       context.io.stdout(`${subcommand.help}\n`)
       return ExitCode.Success

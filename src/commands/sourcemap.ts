@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseCommandArgs, splitList } from '../args.ts'
+import { explainUnknownSubcommand } from '../compat.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient } from '../http.ts'
@@ -90,7 +91,9 @@ Run 'errilo-cli sourcemap <subcommand> --help' for the options of a subcommand.`
     if (subcommand === undefined) {
       throw new UsageError('sourcemap needs a subcommand: inject or upload')
     }
-    throw new UsageError(`unknown subcommand 'sourcemap ${subcommand}'`)
+    throw new UsageError(
+      explainUnknownSubcommand('sourcemap', subcommand, rest, ['inject', 'upload']),
+    )
   },
 }
 

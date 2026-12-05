@@ -179,7 +179,7 @@ describe('usage', () => {
     [['create'], 'release create takes exactly one version'],
     [['create', 'a', 'b'], 'release create takes exactly one version'],
     [['create', 'acme/'], 'the version is empty'],
-    [['new', '1.0.0'], "unknown subcommand 'release new'"],
+    [['info', '1.0.0'], "'release info' does not exist in Sentry CLI v4"],
     [[], 'release needs a subcommand'],
   ])('%p', async (args, message) => {
     const result = await release(args)

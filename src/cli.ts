@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { commands as defaultCommands } from './commands/index.ts'
 import type { Command } from './commands/types.ts'
+import { explainUnknownCommand } from './compat.ts'
 import { type Config, type Env, resolveConfig } from './config.ts'
 import { CliError, UsageError } from './errors.ts'
 import { ExitCode } from './exit-codes.ts'
@@ -131,7 +132,10 @@ export async function run(
       (candidate) =>
         candidate.name === line.command || candidate.aliases?.includes(line.command as string),
     )
-    if (!command) throw new UsageError(`unknown command '${line.command}'`)
+    if (!command) {
+      const names = commands.flatMap((candidate) => [candidate.name, ...(candidate.aliases ?? [])])
+      throw new UsageError(explainUnknownCommand([line.command, ...line.args], names))
+    }
 
     if (line.help && !command.handlesHelp) {
       io.stdout(formatCommandHelp(command))

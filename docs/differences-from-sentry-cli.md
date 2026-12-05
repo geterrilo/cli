@@ -54,17 +54,18 @@ Human-readable output (tables, messages, colors) differs. Do not parse it: messa
 
 ## Commands
 
-| Command                                                                      | Status in errilo-cli                                                                                          |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `info`                                                                       | Available, see below                                                                                          |
-| `sourcemap inject` (`sourcemaps inject`)                                     | Available, see below                                                                                          |
-| `sourcemap upload` (`sourcemaps upload`)                                     | Available, see below                                                                                          |
-| `release create`, `release finalize`, `release view`                         | Available, see below                                                                                          |
-| `release set-commits`                                                        | Available, see below                                                                                          |
-| `release deploy`                                                             | Planned (geterrilo/cli#12)                                                                                    |
-| Old v3 syntax (`releases new`, `sourcemaps` options removed in v4...)        | Refused with the v4 equivalent (geterrilo/cli#13). Aliases that v4 itself accepts, such as `sourcemaps`, work |
-| `release list`, `delete`, `archive`, `restore`, `deploys`, `propose-version` | Not covered yet: explicit error                                                                               |
-| Other Sentry CLI commands (`issue`, `event`, `auth`, `cli`, `mcp`...)        | Not covered: explicit error                                                                                   |
+| Command                                                                              | Status in errilo-cli                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `info`                                                                               | Available, see below                                                                                                                                                                                  |
+| `sourcemap inject` (`sourcemaps inject`)                                             | Available, see below                                                                                                                                                                                  |
+| `sourcemap upload` (`sourcemaps upload`)                                             | Available, see below                                                                                                                                                                                  |
+| `release create`, `release finalize`, `release view`                                 | Available, see below                                                                                                                                                                                  |
+| `release set-commits`                                                                | Available, see below                                                                                                                                                                                  |
+| `release deploy`                                                                     | Planned (geterrilo/cli#12)                                                                                                                                                                            |
+| Old v3 syntax (`releases new`, `deploys new`, `upload-dif`...)                       | Refused (exit code `2`), with the v4 equivalent: the errilo-cli command to run, or the v4 command when errilo-cli does not cover it. Aliases that v4 itself accepts work: `sourcemaps`, `release new` |
+| `release list`, `delete`, `archive`, `restore`, `deploys`, `propose-version`         | Not covered yet: explicit error                                                                                                                                                                       |
+| Other Sentry CLI commands (`issue`, `event`, `auth`, `debug-files`, `cli`, `mcp`...) | Not covered: an error that says so and links to this page (exit code `2`)                                                                                                                             |
+| A typo (`releasse`, `sourcemap uplaod`)                                              | An error with "did you mean" (exit code `2`)                                                                                                                                                          |
 
 Commands that Sentry CLI does not have (`ingest`, `run`, `doctor`, `deploy check`, `pr-risk`...) are listed in the [README](../README.md).
 
@@ -133,6 +134,14 @@ Commands that Sentry CLI does not have (`ingest`, `run`, `doctor`, `deploy check
 | `--clear`                                                                                                                  | Sends `refs: []`, which leaves the commits of the release in Errilo                                           | Also sends `commits: []`: the commit list of the release is emptied in Errilo                 | None                                                                              |
 | Last commit of the previous release missing from the history (shallow clone)                                               | Not documented                                                                                                | The last `--initial-depth` commits, with a warning                                            | Check: in CI, fetch enough history (`fetch-depth: 0`) to get only the new commits |
 | Outside a git repository                                                                                                   | Not documented                                                                                                | Error, nothing sent                                                                           | None                                                                              |
+
+### Unknown commands
+
+| Topic                          | Sentry CLI v4                                                 | errilo-cli                                                                             | Impact                    |
+| ------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- |
+| v3 syntax (`releases new 1.0`) | Error with "did you mean" the v4 command, exit code `127`     | Error naming the errilo-cli command to run, exit code `2`; never run, not even in part | Change: use the v4 syntax |
+| `release new`                  | Accepted, runs `release create`                               | Same                                                                                   | None                      |
+| Unknown command or typo        | Error, sometimes with "did you mean", exit code `60` or `127` | Error with "did you mean" when a command is close, exit code `2`                       | None                      |
 
 ## Keeping this page up to date
 
