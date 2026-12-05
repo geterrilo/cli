@@ -87,7 +87,7 @@ Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
 }
 
 /** `acme/1.0.0` → organization `acme`, version `1.0.0`; `1.0.0` → the configured organization. */
-function target(
+function parseReleaseRef(
   subcommand: string,
   positionals: readonly string[],
   config: Config,
@@ -102,6 +102,12 @@ function target(
   if (version.trim() === '') throw new UsageError(`release ${subcommand}: the version is empty`)
   if (!org) throw new CliError('missing organization: set SENTRY_ORG, --org or <org>/<version>')
   return { org, version }
+}
+
+/** `--json`: the release as Errilo returns it. */
+function printJson(context: CommandContext, release: Release): number {
+  context.io.stdout(`${JSON.stringify(release, null, 2)}\n`)
+  return ExitCode.Success
 }
 
 function releasesPath(org: string, version?: string): string {
@@ -127,7 +133,7 @@ async function create(args: readonly string[], context: CommandContext): Promise
     json: { type: 'boolean' },
   })
   const config = context.config()
-  const { org, version } = target('create', positionals, config)
+  const { org, version } = parseReleaseRef('create', positionals, config)
   const given = splitList([...context.projectFlags, ...(values.project ?? [])])
   // A global `--project org/project` sets the configured project: keep its project part.
   const projects = [
@@ -153,10 +159,7 @@ async function create(args: readonly string[], context: CommandContext): Promise
 
   const client = new ErriloClient(config, context.logger)
   const release = await client.json<Release>('POST', releasesPath(org), body)
-  if (values.json) {
-    context.io.stdout(`${JSON.stringify(release, null, 2)}\n`)
-    return ExitCode.Success
-  }
+  if (values.json) return printJson(context, release)
   context.io.stdout(
     `Created release ${version} for ${projects.join(', ')}${values.finalize ? ', finalized' : ''}\n`,
   )
@@ -174,7 +177,7 @@ async function finalize(args: readonly string[], context: CommandContext): Promi
     json: { type: 'boolean' },
   })
   const config = context.config()
-  const { org, version } = target('finalize', positionals, config)
+  const { org, version } = parseReleaseRef('finalize', positionals, config)
   const released = values.released
     ? isoDate(values.released, '--released')
     : new Date().toISOString()
@@ -190,10 +193,7 @@ async function finalize(args: readonly string[], context: CommandContext): Promi
 
   const client = new ErriloClient(config, context.logger)
   const release = await client.json<Release>('PUT', releasesPath(org, version), body)
-  if (values.json) {
-    context.io.stdout(`${JSON.stringify(release, null, 2)}\n`)
-    return ExitCode.Success
-  }
+  if (values.json) return printJson(context, release)
   context.io.stdout(`Finalized release ${version}, released ${release.dateReleased ?? released}\n`)
   return ExitCode.Success
 }
@@ -204,13 +204,10 @@ async function view(args: readonly string[], context: CommandContext): Promise<n
     json: { type: 'boolean' },
   })
   const config = context.config()
-  const { org, version } = target('view', positionals, config)
+  const { org, version } = parseReleaseRef('view', positionals, config)
   const client = new ErriloClient(config, context.logger)
   const release = await client.json<Release>('GET', releasesPath(org, version))
-  if (values.json) {
-    context.io.stdout(`${JSON.stringify(release, null, 2)}\n`)
-    return ExitCode.Success
-  }
+  if (values.json) return printJson(context, release)
   const rows: [string, string][] = [
     ['Version', release.version],
     ['Status', release.dateReleased ? 'Finalized' : 'Unreleased'],
