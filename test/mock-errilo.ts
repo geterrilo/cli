@@ -1,0 +1,123 @@
+import { createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
+import { strFromU8, unzipSync } from 'fflate'
+
+export interface RecordedRequest {
+  method: string
+  path: string
+  authorization: string | null
+  json?: unknown
+  /** Chunk parts of a chunk upload: field and file name (the sha1). */
+  parts?: { field: string; name: string }[]
+}
+
+export interface MockErriloOptions {
+  chunkSize?: number
+  chunksPerRequest?: number
+  compression?: string[]
+  /** Overrides the `url` of the chunk upload options. */
+  chunkUploadUrl?: string
+  /** States answered once all chunks are there, in order; the last one repeats. Default: ['ok']. */
+  assembleStates?: string[]
+  /** Answer every request with this status and `{ detail }`. */
+  failWith?: { status: number; detail: string }
+}
+
+export interface Bundle {
+  checksum: string
+  manifest: {
+    org: string
+    project: string
+    release?: string
+    dist?: string
+    files: Record<string, { url: string; type: string; headers: Record<string, string> }>
+  }
+  files: Record<string, string>
+}
+
+/** An Errilo that speaks the chunk upload protocol, records requests and keeps the bundles. */
+export function startMockErrilo(options: MockErriloOptions = {}) {
+  const requests: RecordedRequest[] = []
+  const chunks = new Map<string, Uint8Array>()
+  const bundles: Bundle[] = []
+  const states = [...(options.assembleStates ?? ['ok'])]
+
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url)
+      const recorded: RecordedRequest = {
+        method: request.method,
+        path: url.pathname,
+        authorization: request.headers.get('authorization'),
+      }
+      requests.push(recorded)
+      if (options.failWith) {
+        return Response.json(
+          { detail: options.failWith.detail },
+          { status: options.failWith.status },
+        )
+      }
+      if (url.pathname.endsWith('/chunk-upload/') && request.method === 'GET') {
+        return Response.json({
+          url: options.chunkUploadUrl ?? `${url.origin}${url.pathname}`,
+          chunkSize: options.chunkSize ?? 8 * 1024 * 1024,
+          chunksPerRequest: options.chunksPerRequest ?? 16,
+          maxRequestSize: 32 * 1024 * 1024,
+          concurrency: 4,
+          hashAlgorithm: 'sha1',
+          compression: options.compression ?? ['gzip'],
+          accept: ['artifact_bundles', 'release_files'],
+        })
+      }
+      if (url.pathname.endsWith('/chunk-upload/') && request.method === 'POST') {
+        const form = await request.formData()
+        recorded.parts = []
+        for (const [field, value] of form) {
+          if (typeof value === 'string') continue
+          const raw = new Uint8Array(await value.arrayBuffer())
+          const data = field === 'file_gzip' ? new Uint8Array(gunzipSync(raw)) : raw
+          if (createHash('sha1').update(data).digest('hex') !== value.name) {
+            return Response.json({ detail: 'checksum mismatch' }, { status: 400 })
+          }
+          chunks.set(value.name, data)
+          recorded.parts.push({ field, name: value.name })
+        }
+        return Response.json({})
+      }
+      if (url.pathname.endsWith('/artifactbundle/assemble/')) {
+        const body = (await request.json()) as { checksum: string; chunks: string[] }
+        recorded.json = body
+        const missing = body.chunks.filter((sha1) => !chunks.has(sha1))
+        if (missing.length > 0) return Response.json({ state: 'not_found', missingChunks: missing })
+        const state = (states.length > 1 ? states.shift() : states[0]) as string
+        if (state === 'ok' && !bundles.some((bundle) => bundle.checksum === body.checksum)) {
+          const zip = Buffer.concat(body.chunks.map((sha1) => chunks.get(sha1) as Uint8Array))
+          const entries = unzipSync(new Uint8Array(zip))
+          const files = Object.fromEntries(
+            Object.entries(entries).map(([name, data]) => [name, strFromU8(data)]),
+          )
+          bundles.push({
+            checksum: body.checksum,
+            manifest: JSON.parse(files['manifest.json'] as string),
+            files,
+          } as Bundle)
+        }
+        return Response.json({
+          state,
+          missingChunks: [],
+          detail: state === 'error' ? 'bundle_invalid_manifest' : null,
+        })
+      }
+      return Response.json({ detail: 'not found' }, { status: 404 })
+    },
+  })
+
+  return {
+    url: `http://127.0.0.1:${server.port}`,
+    requests,
+    bundles,
+    chunks,
+    stop: () => server.stop(true),
+  }
+}

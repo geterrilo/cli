@@ -7,7 +7,9 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: early development.** No command is available yet. Follow the [roadmap](https://github.com/geterrilo/docs/issues/109).
+> **Status: early development.** Available: `info`, `sourcemap inject`, `sourcemap upload`. Follow the [roadmap](https://github.com/geterrilo/docs/issues/109).
+
+**Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
 `errilo-cli` is written from Sentry CLI's public documentation and its observed HTTP calls. It contains no code from Sentry CLI, whose license (FSL) forbids its use in a competing product.
 
@@ -86,6 +88,16 @@ errilo-cli sourcemap inject ./dist
 | `--allow-empty`           | Succeed when no JavaScript file with a source map is found                |
 
 Run it on the build output before deploying, and serve the injected files.
+
+### `sourcemap upload <directory>`
+
+Uploads the JavaScript files of a build and their source maps to Errilo, like `sentry sourcemap upload`. Files are injected first (unless `--no-rewrite`), then sent as an artifact bundle; Errilo symbolicates the project's minified stack frames by debug ID.
+
+```sh
+SENTRY_AUTH_TOKEN=... SENTRY_ORG=my-org SENTRY_PROJECT=my-project errilo-cli sourcemap upload ./dist
+```
+
+Same options as Sentry CLI v4: `--release`, `--dist`, `--url-prefix` (default `~/`), `--strip-prefix`, `--strip-common-prefix`, `--no-rewrite`, `--ext`, `--ignore`, `--ignore-file`, `--allow-empty`, `--wait[=<seconds>]` (on by default in CI, up to 300 s) and `--no-wait`. The token needs the `project:releases` scope.
 
 ## Development
 

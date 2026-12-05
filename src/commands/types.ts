@@ -1,4 +1,4 @@
-import type { Config } from '../config.ts'
+import type { Config, Env } from '../config.ts'
 import type { Io } from '../io.ts'
 import type { Logger } from '../logger.ts'
 
@@ -13,6 +13,10 @@ export interface CommandContext {
    * (`help`) never fail on an invalid configuration. Throws a `CliError` if it is invalid.
    */
   config(): Config
+  /** Environment variables (`CI`...). */
+  env: Env
+  /** Waits, between two checks of the server. Replaced in tests. */
+  sleep(ms: number): Promise<void>
 }
 
 export interface Command {

@@ -20,12 +20,16 @@ Errilo's CLI: a drop-in replacement for Sentry CLI (latest major, v4 today) plus
 - `src/commands/`: one file per command, registered in `src/commands/index.ts`. A command implements `Command` (`src/commands/types.ts`) and returns its exit code, or throws `CliError` / `UsageError` (`src/errors.ts`).
 - `src/args.ts`: `parseCommandArgs()` (strict `node:util` `parseArgs`, errors as `UsageError`) and `splitList()` for repeatable comma-separated options.
 - `src/sourcemap/`: `files.ts` scans a directory for JS + source map pairs (never follows links, never leaves the directory), `inject.ts` is a pure text-to-text injection, `debug-id.ts` holds the deterministic ID, the `//# debugId=` comment and errilo-cli's own registration snippet. Commands with subcommands set `handlesHelp` and show their own `--help`.
+- `src/http.ts`: `ErriloClient`, the only way to call Errilo: refuses any URL outside the configured origin, redacts the token from errors. `src/sourcemap/bundle.ts` builds the artifact bundle (deterministic zip), `src/sourcemap/upload.ts` runs the chunk upload protocol (options, assemble, chunks, assemble, optional wait).
+- `test/mock-errilo.ts`: a local Errilo for tests (chunk upload protocol, recorded requests, unzipped bundles).
 - `test/fixtures/`: real Vite and webpack bundles, never edited (excluded from Biome and Oxlint). See its README.
 - `src/exit-codes.ts`: 0 success, 1 error, 2 usage. Keep the README table in sync.
 - `src/logger.ts`: logs go to stderr; stdout is for command output only.
 - `test/`: `bun test`. `runCli()` in `test/helpers.ts` runs the CLI in process and captures stdout, stderr and the exit code.
 
 ## Tickets and tests
+
+- **`docs/differences-from-sentry-cli.md` is updated in the same commit** as any change to a command or the configuration: every difference from Sentry CLI v4, with its impact (None, Check, Change). Developers and agents read it before switching.
 
 - One ticket = one command or one building block, with its tests, in one pull request.
 - Test through `runCli()` (exit code and both streams), not internal functions only.

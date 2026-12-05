@@ -91,6 +91,7 @@ export interface RunOptions {
   env?: Env
   cwd?: string
   homeDir?: string
+  sleep?: (ms: number) => Promise<void>
 }
 
 /** Runs errilo-cli and returns its exit code. Never throws. */
@@ -136,6 +137,8 @@ export async function run(
       io,
       logger,
       commands,
+      env,
+      sleep: options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms))),
       config: () => {
         config ??= resolveConfig({
           flags: { org: line.org, project: line.project },
