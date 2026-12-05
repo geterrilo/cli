@@ -16,15 +16,13 @@ interface V3Command {
   v4?: string
   /** Shown instead of the rest of the command line, when the arguments changed. */
   usage?: string
-  /** The errilo-cli ticket that adds the command, when it is not there yet. */
-  planned?: string
 }
 
 /** `releases deploys` and `deploys` (v3) became `release deploy` / `release deploys` (v4). */
 const DEPLOY = {
   v4: 'sentry release deploy / release deploys',
-  usage: 'errilo-cli release deploy <version> <environment> [name]',
-  planned: 'geterrilo/cli#12',
+  usage:
+    'errilo-cli release deploy <version> <environment> [name] (list: errilo-cli release deploys <version>)',
 } as const
 
 /** Longest prefixes first: `releases deploys` before `releases`. */
@@ -123,9 +121,7 @@ const V4_SUBCOMMANDS_NOT_COVERED: Readonly<Record<string, Readonly<Record<string
     delete: '',
     archive: '',
     restore: '',
-    deploys: '',
     'propose-version': '',
-    deploy: ' (planned: geterrilo/cli#12)',
   },
   sourcemap: { resolve: '' },
 }
@@ -217,9 +213,7 @@ function explainV3(command: V3Command, rest: readonly string[]): string {
     const line = ['errilo-cli', command.errilo, ...words.map(shellWord)].join(' ')
     return `'${typed}' is the Sentry CLI v3 syntax: run: ${line}${droppedSecret ? SECRET_HINT : ''}`
   }
-  const instead = command.usage
-    ? `; with errilo-cli: '${command.usage}'${command.planned ? `, coming with ${command.planned}` : ''}`
-    : ''
+  const instead = command.usage ? `; with errilo-cli: '${command.usage}'` : ''
   return `'${typed}' is the Sentry CLI v3 syntax; its v4 equivalent is '${command.v4}'${
     command.usage ? '' : ', not covered by errilo-cli yet'
   }${instead} (see ${DIFFERENCES_URL})`

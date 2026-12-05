@@ -44,11 +44,11 @@ describe('Sentry CLI v3 syntax', () => {
     ],
     [['releases', 'info', '1.0'], 'run: errilo-cli release view 1.0'],
     [['releases'], "Sentry CLI v4 and errilo-cli use 'release'"],
-    [['releases', 'deploys', '1.0', 'new', '-e', 'prod'], 'coming with geterrilo/cli#12'],
     [
-      ['deploys', 'new', '-e', 'prod'],
-      "'errilo-cli release deploy <version> <environment> [name]'",
+      ['releases', 'deploys', '1.0', 'new', '-e', 'prod'],
+      "with errilo-cli: 'errilo-cli release deploy <version> <environment> [name]",
     ],
+    [['deploys', 'new', '-e', 'prod'], "'errilo-cli release deploy <version> <environment> [name]"],
     [
       ['upload-dif', '.'],
       "its v4 equivalent is 'sentry debug-files upload', not covered by errilo-cli yet",
@@ -118,7 +118,7 @@ describe('Sentry CLI v4 commands not covered', () => {
       ['release', 'list'],
       "'release list' is a Sentry CLI command that errilo-cli does not cover yet",
     ],
-    [['release', 'deploy', '1.0', 'prod'], 'does not cover yet (planned: geterrilo/cli#12)'],
+    [['release', 'archive', '1.0'], "'release archive' is a Sentry CLI command"],
     [['sourcemap', 'resolve', '.'], "'sourcemap resolve' is a Sentry CLI command"],
   ])('%p', async (args, message) => {
     const result = await cli(args)

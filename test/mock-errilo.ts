@@ -43,6 +43,7 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
   const chunks = new Map<string, Uint8Array>()
   const bundles: Bundle[] = []
   const states = [...(options.assembleStates ?? ['ok'])]
+  const deploys = new Map<string, Record<string, unknown>[]>()
   const releases = new Map<string, Record<string, unknown> & { dateReleased: string | null }>()
 
   const server = Bun.serve({
@@ -111,6 +112,31 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
           missingChunks: [],
           detail: state === 'error' ? 'bundle_invalid_manifest' : null,
         })
+      }
+      const deploysPath = /^\/api\/0\/organizations\/[^/]+\/releases\/([^/]+)\/deploys\/$/.exec(
+        url.pathname,
+      )
+      if (deploysPath) {
+        const version = decodeURIComponent(deploysPath[1] as string)
+        if (!releases.has(version)) {
+          return Response.json({ detail: 'Release not found' }, { status: 404 })
+        }
+        const list = deploys.get(version) ?? []
+        if (request.method === 'POST') {
+          const body = (await request.json()) as Record<string, unknown>
+          recorded.json = body
+          const created = {
+            id: String(list.length + 1),
+            environment: body.environment,
+            name: body.name ?? null,
+            url: body.url ?? null,
+            dateStarted: body.dateStarted ?? null,
+            dateFinished: body.dateFinished ?? '2026-12-05T12:00:00.000Z',
+          }
+          deploys.set(version, [created, ...list])
+          return Response.json(created, { status: 201 })
+        }
+        return Response.json(list)
       }
       if (url.pathname.endsWith('/previous-with-commits/')) {
         return Response.json(options.previousRelease ?? {})

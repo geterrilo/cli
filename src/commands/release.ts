@@ -3,7 +3,8 @@ import { explainUnknownSubcommand } from '../compat.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient } from '../http.ts'
-import { parseReleaseRef, type Release, releasesPath } from './release-common.ts'
+import { parseReleaseRef, printJson, type Release, releasesPath } from './release-common.ts'
+import { DEPLOY_HELP, DEPLOYS_HELP, deploy, deploys } from './release-deploy.ts'
 import { SET_COMMITS_HELP, setCommits } from './release-set-commits.ts'
 import type { Command, CommandContext } from './types.ts'
 
@@ -47,6 +48,8 @@ const SUBCOMMANDS = {
   finalize: { help: FINALIZE_HELP, run: finalize },
   view: { help: VIEW_HELP, run: view },
   'set-commits': { help: SET_COMMITS_HELP, run: setCommits },
+  deploy: { help: DEPLOY_HELP, run: deploy },
+  deploys: { help: DEPLOYS_HELP, run: deploys },
 } as const
 
 export const releaseCommand: Command = {
@@ -59,6 +62,8 @@ Subcommands:
   finalize [<org>/]<version>  Finalize a release
   view [<org>/]<version>      Show a release
   set-commits [<org>/]<version>  Associate commits with a release
+  deploy [<org>/]<version> <environment> [name]  Record a deploy
+  deploys [<org>/]<version>  List the deploys of a release
 
 'release new' is accepted for 'release create', as in Sentry CLI v4.
 
@@ -71,7 +76,9 @@ Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
       return ExitCode.Success
     }
     if (name === undefined) {
-      throw new UsageError('release needs a subcommand: create, finalize, view or set-commits')
+      throw new UsageError(
+        'release needs a subcommand: create, finalize, view, set-commits, deploy or deploys',
+      )
     }
     const subcommand = SUBCOMMANDS[(SUBCOMMAND_ALIASES[name] ?? name) as keyof typeof SUBCOMMANDS]
     if (!subcommand) {
@@ -85,12 +92,6 @@ Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
     }
     return subcommand.run(rest, context)
   },
-}
-
-/** `--json`: the release as Errilo returns it. */
-function printJson(context: CommandContext, release: Release): number {
-  context.io.stdout(`${JSON.stringify(release, null, 2)}\n`)
-  return ExitCode.Success
 }
 
 function isoDate(value: string, option: string): string {

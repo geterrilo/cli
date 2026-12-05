@@ -1,5 +1,7 @@
 import type { Config } from '../config.ts'
 import { CliError, UsageError } from '../errors.ts'
+import { ExitCode } from '../exit-codes.ts'
+import type { CommandContext } from './types.ts'
 
 /** What errilo-cli reads of a release returned by Errilo (Sentry's release format). */
 export interface Release {
@@ -35,4 +37,10 @@ export function parseReleaseRef(
 export function releasesPath(org: string, version?: string): string {
   const base = `api/0/organizations/${encodeURIComponent(org)}/releases/`
   return version === undefined ? base : `${base}${encodeURIComponent(version)}/`
+}
+
+/** `--json`: what Errilo returned, as is. */
+export function printJson(context: CommandContext, value: unknown): number {
+  context.io.stdout(`${JSON.stringify(value, null, 2)}\n`)
+  return ExitCode.Success
 }
