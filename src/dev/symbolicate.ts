@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { decode, type SourceMapMappings } from '@jridgewell/sourcemap-codec'
 import { DEFAULT_EXTENSIONS, scanDirectory } from '../sourcemap/files.ts'
 
@@ -30,8 +30,8 @@ interface IndexedMap {
 export class LocalSourceMaps {
   readonly #directories: readonly string[]
   #index: IndexedMap[] = []
-  readonly #maps = new Map<string, { mtime: number; map: LoadedMap | undefined }>()
-  readonly #debugIds = new Map<string, { mtime: number; debugId: string | undefined }>()
+  readonly #maps = new Map<string, { version: string; map: LoadedMap | undefined }>()
+  readonly #debugIds = new Map<string, { version: string; debugId: string | undefined }>()
 
   constructor(directories: readonly string[]) {
     this.#directories = directories
@@ -82,13 +82,14 @@ export class LocalSourceMaps {
 
   /** The debug ID of a source map, read again only when the file changed. */
   #debugIdOf(mapPath: string): string | undefined {
-    const mtime = Bun.file(mapPath).lastModified
+    const version = versionOf(mapPath)
+    if (version === undefined) return undefined
     const cached = this.#debugIds.get(mapPath)
-    if (cached?.mtime === mtime) return cached.debugId
+    if (cached?.version === version) return cached.debugId
     const map = this.#readJson(mapPath)
     const id = map?.debug_id ?? map?.debugId
     const debugId = typeof id === 'string' ? id.toLowerCase() : undefined
-    this.#debugIds.set(mapPath, { mtime, debugId })
+    this.#debugIds.set(mapPath, { version, debugId })
     return debugId
   }
 
@@ -101,14 +102,10 @@ export class LocalSourceMaps {
   }
 
   #load(path: string): LoadedMap | undefined {
-    let mtime: number
-    try {
-      mtime = Bun.file(path).lastModified
-    } catch {
-      return undefined
-    }
+    const version = versionOf(path)
+    if (version === undefined) return undefined
     const cached = this.#maps.get(path)
-    if (cached?.mtime === mtime) return cached.map
+    if (cached?.version === version) return cached.map
     const json = this.#readJson(path)
     let map: LoadedMap | undefined
     if (json && typeof json.mappings === 'string' && Array.isArray(json.sources)) {
@@ -122,8 +119,21 @@ export class LocalSourceMaps {
         map = undefined
       }
     }
-    this.#maps.set(path, { mtime, map })
+    this.#maps.set(path, { version, map })
     return map
+  }
+}
+
+/**
+ * What changes when a file is written again: its modification time and its size. The time alone
+ * misses a rebuild within the same millisecond.
+ */
+function versionOf(path: string): string | undefined {
+  try {
+    const stats = statSync(path)
+    return `${stats.mtimeMs}:${stats.size}`
+  } catch {
+    return undefined
   }
 }
 
