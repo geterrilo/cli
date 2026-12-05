@@ -152,5 +152,32 @@ function findSourceMap(
     }
     return undefined
   }
-  return { path: candidate, relativePath: relative(root, candidate).split(sep).join('/') }
+  const relativePath = relative(root, candidate).split(sep).join('/')
+  // A source map is a `.map` file that reads as one: never another file of the build (`.env`,
+  // a config file) that a JavaScript file would name to get it uploaded or rewritten.
+  if (!candidate.toLowerCase().endsWith('.map')) {
+    warnings.push(
+      `${file.relativePath}: '${relativePath}' is not a .map file, not used as a source map`,
+    )
+    return undefined
+  }
+  if (!isSourceMap(readFileSync(candidate, 'utf8'))) {
+    warnings.push(`${file.relativePath}: '${relativePath}' is not a source map, ignored`)
+    return undefined
+  }
+  return { path: candidate, relativePath }
+}
+
+/** A JSON object with a `version` and string `mappings`, or the `sections` of an index map. */
+function isSourceMap(text: string): boolean {
+  try {
+    const map: unknown = JSON.parse(text)
+    if (typeof map !== 'object' || map === null || Array.isArray(map)) return false
+    const fields = map as Record<string, unknown>
+    return (
+      'version' in fields && (typeof fields.mappings === 'string' || Array.isArray(fields.sections))
+    )
+  } catch {
+    return false
+  }
 }

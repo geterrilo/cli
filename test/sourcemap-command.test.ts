@@ -174,8 +174,23 @@ describe('sourcemap inject', () => {
     write('b.js.map', MAP)
     const result = await inject(dir)
     expect(result.code).toBe(0)
-    expect(result.stderr).toContain('a.js: skipped, source map is not valid JSON')
+    expect(result.stderr).toContain("a.js: 'a.js.map' is not a source map, ignored")
     expect(read('a.js')).toBe('var a=1;')
+    expect(read('a.js.map')).toBe('{')
+  })
+
+  test('never rewrites another file that a JavaScript file names as its map', async () => {
+    const config = '{"version":3,"mappings":"AAAA","apiKey":"x"}'
+    write('a.js', 'var a=1;\n//# sourceMappingURL=config.json\n')
+    write('config.json', config)
+    write('b.js', 'var b=1;\n//# sourceMappingURL=.env\n')
+    write('.env', 'SECRET=1')
+    const result = await inject(dir)
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain("a.js: 'config.json' is not a .map file")
+    expect(result.stderr).toContain("b.js: '.env' is not a .map file")
+    expect(read('config.json')).toBe(config)
+    expect(read('.env')).toBe('SECRET=1')
   })
 
   test.each([

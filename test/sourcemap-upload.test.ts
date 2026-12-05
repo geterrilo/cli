@@ -117,6 +117,12 @@ describe('sourcemap upload', () => {
     write('.env', 'SECRET=1')
     write('notes.txt', 'private')
     write('lonely.js', 'var b=1;')
+    // A JavaScript file of the build names other files as its source map: they are never sent.
+    write('steal-env.js', 'var c=1;\n//# sourceMappingURL=.env\n')
+    write('steal-config.js', 'var d=1;\n//# sourceMappingURL=secrets.json\n')
+    write('secrets.json', '{"version":3,"mappings":"","token":"x"}')
+    write('steal-txt.js', 'var e=1;\n//# sourceMappingURL=notes.map\n')
+    write('notes.map', 'private')
     await upload([dir])
     expect(Object.keys(errilo.bundles[0]?.files ?? {}).toSorted()).toEqual([
       '_/_/app.js',
