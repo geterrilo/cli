@@ -28,6 +28,8 @@ const COMMON = {
 const NPM_PLATFORM: Record<Target['name'], { os: string; cpu: string; libc?: string }> = {
   'linux-x64': { os: 'linux', cpu: 'x64', libc: 'glibc' },
   'linux-arm64': { os: 'linux', cpu: 'arm64', libc: 'glibc' },
+  'linux-x64-musl': { os: 'linux', cpu: 'x64', libc: 'musl' },
+  'linux-arm64-musl': { os: 'linux', cpu: 'arm64', libc: 'musl' },
   'darwin-x64': { os: 'darwin', cpu: 'x64' },
   'darwin-arm64': { os: 'darwin', cpu: 'arm64' },
   'windows-x64': { os: 'win32', cpu: 'x64' },

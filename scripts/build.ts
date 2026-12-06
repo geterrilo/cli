@@ -5,12 +5,15 @@
  *   bun run build              every target, in dist/
  *   bun run build -- --current the target of this machine only
  */
-import { appendFileSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 export const TARGETS = [
   { name: 'linux-x64', bun: 'bun-linux-x64-baseline' },
   { name: 'linux-arm64', bun: 'bun-linux-arm64' },
+  // Alpine and other musl distributions: the glibc binaries do not run there.
+  { name: 'linux-x64-musl', bun: 'bun-linux-x64-musl-baseline' },
+  { name: 'linux-arm64-musl', bun: 'bun-linux-arm64-musl' },
   { name: 'darwin-x64', bun: 'bun-darwin-x64-baseline' },
   { name: 'darwin-arm64', bun: 'bun-darwin-arm64' },
   { name: 'windows-x64', bun: 'bun-windows-x64-baseline' },
@@ -26,10 +29,39 @@ export function binaryName(target: Target): string {
   return `errilo-cli-${target.name}${target.name.startsWith('windows') ? '.exe' : ''}`
 }
 
+/**
+ * Linux with musl (Alpine). Same rule as install.sh: `ldd --version` tells the libc; without a
+ * clear answer, musl files count only when no glibc loader is there (the musl package of Debian
+ * leaves /lib/ld-musl-* on a glibc machine).
+ */
+function isMusl(): boolean {
+  if (process.platform !== 'linux') return false
+  try {
+    const ldd = Bun.spawnSync(['ldd', '--version'], { stdout: 'pipe', stderr: 'pipe' })
+    const output = `${ldd.stdout}${ldd.stderr}`
+    if (/musl/i.test(output)) return true
+    if (/GNU|glibc/i.test(output)) return false
+  } catch {
+    // No ldd: look at the loaders.
+  }
+  const glibcLoaders = [
+    '/lib64/ld-linux-x86-64.so.2',
+    '/lib/ld-linux-aarch64.so.1',
+    '/lib/ld-linux-x86-64.so.2',
+    '/lib64/ld-linux-aarch64.so.1',
+  ]
+  if (glibcLoaders.some((file) => existsSync(file))) return false
+  try {
+    return readdirSync('/lib').some((file) => file.startsWith('ld-musl-'))
+  } catch {
+    return false
+  }
+}
+
 /** The target of the machine running this script. */
 export function currentTarget(): Target {
   const os = process.platform === 'win32' ? 'windows' : process.platform
-  const name = `${os}-${process.arch}`
+  const name = `${os}-${process.arch}${isMusl() ? '-musl' : ''}`
   const target = TARGETS.find((candidate) => candidate.name === name)
   if (!target) throw new Error(`no errilo-cli target for this machine (${name})`)
   return target

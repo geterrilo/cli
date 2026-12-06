@@ -1,15 +1,41 @@
 #!/bin/sh
 # Tests install/install.sh on Linux against a local copy of a release (dist/ after bun run build):
-# install and version check, checksum mismatch, unsupported platform, directory not writable.
+# install and version check (the glibc or the musl binary, never the other), checksum mismatch,
+# unsupported platform, directory not writable.
 #
-#   sh scripts/test-install.sh <expected version>
+#   sh scripts/test-install.sh <expected version> <glibc|musl>
+#
+# The second argument is the libc of the machine running the test.
 
 set -eu
 
 version=$1
+libc=${2:-}
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+# The libc of the machine is given by the caller, not detected here (a test that computes its
+# expectation like install.sh proves nothing): glibc must get the glibc binary, musl the musl one,
+# never the other.
+case "$(uname -m)" in
+  aarch64 | arm64) arch=arm64 ;;
+  *) arch=x64 ;;
+esac
+case "$libc" in
+  glibc)
+    asset=errilo-cli-linux-$arch
+    wrong_asset=errilo-cli-linux-$arch-musl
+    ;;
+  musl)
+    asset=errilo-cli-linux-$arch-musl
+    wrong_asset=errilo-cli-linux-$arch
+    ;;
+  *)
+    echo "usage: sh scripts/test-install.sh <expected version> <glibc|musl>" >&2
+    exit 2
+    ;;
+esac
 
 release="$work/release"
 mkdir -p "$release"
@@ -28,6 +54,11 @@ dir="$work/bin"
 out=$(ERRILO_CLI_DOWNLOAD_URL="file://$release" ERRILO_CLI_VERSION="$version" INSTALL_DIR="$dir" sh "$root/install/install.sh" 2>&1) && status=0 || status=$?
 if [ "$status" -eq 0 ] && [ "$("$dir/errilo-cli" --version)" = "errilo-cli $version" ] && [ "$(ls -A "$dir")" = errilo-cli ]; then
   check "installs errilo-cli $version and only it" ok
+  if cmp -s "$dir/errilo-cli" "$release/$asset" && ! cmp -s "$dir/errilo-cli" "$release/$wrong_asset"; then
+    check "installs $asset, never $wrong_asset" ok
+  else
+    check "installs $asset, never $wrong_asset" fail
+  fi
 else
   check "installs errilo-cli $version and only it" fail
   echo "$out"
@@ -36,7 +67,7 @@ fi
 # 2. A checksum mismatch installs nothing.
 tampered="$work/tampered"
 cp -R "$release" "$tampered"
-printf 'x' >> "$tampered/errilo-cli-linux-x64"
+printf 'x' >> "$tampered/$asset"
 dir="$work/bin-tampered"
 out=$(ERRILO_CLI_DOWNLOAD_URL="file://$tampered" INSTALL_DIR="$dir" sh "$root/install/install.sh" 2>&1) && status=0 || status=$?
 if [ "$status" -ne 0 ] && echo "$out" | grep -q 'checksum mismatch' && [ ! -e "$dir/errilo-cli" ]; then
@@ -49,7 +80,7 @@ fi
 # 2b. A binary missing from SHA256SUMS installs nothing.
 unlisted="$work/unlisted"
 cp -R "$release" "$unlisted"
-grep -v 'errilo-cli-linux-x64$' "$release/SHA256SUMS" > "$unlisted/SHA256SUMS" || true
+grep -v "$asset\$" "$release/SHA256SUMS" > "$unlisted/SHA256SUMS" || true
 dir="$work/bin-unlisted"
 out=$(ERRILO_CLI_DOWNLOAD_URL="file://$unlisted" INSTALL_DIR="$dir" sh "$root/install/install.sh" 2>&1) && status=0 || status=$?
 if [ "$status" -ne 0 ] && echo "$out" | grep -q 'not listed in SHA256SUMS' && [ ! -e "$dir/errilo-cli" ]; then

@@ -66,7 +66,7 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ env.ERRILO_BUILD_CANARY }}
         run: bun run build
 
-      - name: Five binaries, no build data in them
+      - name: Seven binaries, no build data in them
         run: bun scripts/check-binaries.ts
 
       - name: Run the Linux x64 binary
@@ -74,8 +74,8 @@ jobs:
 
       - name: Install scripts (ShellCheck, then install.sh against the binaries just built)
         run: |
-          shellcheck install/install.sh scripts/test-install.sh scripts/docker-context.sh scripts/test-docker.sh scripts/homebrew-formula.sh scripts/test-homebrew.sh
-          sh scripts/test-install.sh "$(bun -e 'console.log(require("./package.json").version)')"
+          shellcheck install/install.sh scripts/test-install.sh scripts/test-alpine.sh scripts/docker-context.sh scripts/test-docker.sh scripts/homebrew-formula.sh scripts/test-homebrew.sh
+          sh scripts/test-install.sh "$(bun -e 'console.log(require("./package.json").version)')" glibc
 
       - name: Homebrew formula (installed from the binaries just built, tested, audited)
         run: sh scripts/test-homebrew.sh "$(bun -e 'console.log(require("./package.json").version)')"
@@ -91,6 +91,9 @@ jobs:
 
       - name: npm packages (contents, install, run)
         run: bun scripts/npm-packages.ts && bun scripts/check-npm-packages.ts
+
+      - name: Alpine (musl binary, install.sh, npm install in node:24-alpine)
+        run: sh scripts/test-alpine.sh "$(bun -e 'console.log(require("./package.json").version)')" "$PWD/dist" "$PWD/npm-dist"
 
   commitlint:
     name: Commit messages

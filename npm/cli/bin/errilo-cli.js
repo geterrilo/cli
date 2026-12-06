@@ -15,7 +15,7 @@ const TARGETS = {
   'win32 x64': 'windows-x64',
 }
 
-/** Linux with musl (Alpine): the binaries are built for glibc. */
+/** Linux with musl (Alpine): it gets the musl binaries, every other Linux the glibc ones. */
 function isMusl() {
   if (process.platform !== 'linux') return false
   try {
@@ -26,14 +26,8 @@ function isMusl() {
 }
 
 function binaryPath() {
-  if (isMusl()) {
-    console.error(
-      'errilo-cli: no binary for Linux with musl (Alpine) yet: use a glibc-based image ' +
-        '(Debian, Ubuntu). See https://github.com/geterrilo/cli.',
-    )
-    process.exit(1)
-  }
-  const target = TARGETS[`${process.platform} ${process.arch}`]
+  const base = TARGETS[`${process.platform} ${process.arch}`]
+  const target = base && isMusl() ? `${base}-musl` : base
   if (!target) {
     console.error(
       `errilo-cli: no binary for ${process.platform} ${process.arch}. ` +

@@ -34,6 +34,8 @@ Use `feat!:` or a `BREAKING CHANGE:` footer for a change that breaks the command
 
 release-please opens and keeps up to date a release pull request from the commit messages. The maintainer merges it to publish: binaries on the GitHub Release, npm packages with provenance. Do not edit the version or `CHANGELOG.md` by hand.
 
+A new platform package (one more `@errilo/cli-<platform>`, like the musl ones for Alpine) must exist on npm before the release that ships it: the maintainer publishes `0.0.0-stage` of it and declares its trusted publisher by hand, as for the existing packages. Otherwise the npm job of the release fails.
+
 ## Versions
 
 [SemVer](https://semver.org/), starting at `0.1.0`. While in 0.x, a breaking change bumps the minor version. Version numbers and the changelog are generated from commit messages.

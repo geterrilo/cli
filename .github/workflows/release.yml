@@ -79,7 +79,7 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ env.ERRILO_BUILD_CANARY }}
         run: bun run build
 
-      - name: Five binaries, no build data in them
+      - name: Seven binaries, no build data in them
         run: bun scripts/check-binaries.ts
 
       - name: Run the Linux x64 binary
@@ -92,7 +92,7 @@ jobs:
         run: cd dist && sha256sum errilo-cli-* > SHA256SUMS
 
       - name: Install scripts against this release
-        run: sh scripts/test-install.sh "$(bun -e 'console.log(require("./package.json").version)')"
+        run: sh scripts/test-install.sh "$(bun -e 'console.log(require("./package.json").version)')" glibc
 
       - name: Homebrew formula of this release (tested against its binaries)
         run: |

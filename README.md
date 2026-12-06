@@ -15,12 +15,12 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 
 ## Install
 
-- **Linux, macOS** (no Node.js needed): `curl -fsSL https://github.com/geterrilo/cli/releases/latest/download/install.sh | sh`. It installs in `/usr/local/bin` if writable, else `~/.local/bin` (`INSTALL_DIR` to choose, `ERRILO_CLI_VERSION` for a given version), checks the binary against the `SHA256SUMS` of the same release (this catches a corrupted or partial download, not a compromised release) and never runs `sudo`.
+- **Linux (glibc or musl, Alpine included), macOS** (no Node.js needed): `curl -fsSL https://github.com/geterrilo/cli/releases/latest/download/install.sh | sh`. It installs in `/usr/local/bin` if writable, else `~/.local/bin` (`INSTALL_DIR` to choose, `ERRILO_CLI_VERSION` for a given version), checks the binary against the `SHA256SUMS` of the same release (this catches a corrupted or partial download, not a compromised release) and never runs `sudo`.
 - **Homebrew** (macOS, Linux): `brew install geterrilo/tap/errilo-cli`; `brew upgrade` follows the releases.
 - **Windows** (PowerShell): `irm https://github.com/geterrilo/cli/releases/latest/download/install.ps1 | iex`, in `%LOCALAPPDATA%\errilo-cli\bin`.
-- **npm** (Node.js 18 or later; the binary itself does not need Node.js): `npm install --global @errilo/cli`, or `npx @errilo/cli --version`.
+- **npm** (Node.js 18 or later; the binary itself does not need Node.js): `npm install --global @errilo/cli`, or `npx @errilo/cli --version`. On Alpine (`node:*-alpine`), npm installs the musl binary, and `install.sh` picks it too: no glibc compatibility layer needed. The binary needs `libstdc++`, which `node:*-alpine` images include; on a plain `alpine` image run `apk add libstdc++` first.
 - **Docker** (amd64, arm64): `docker run --rm -v "$PWD:/work" ghcr.io/geterrilo/cli sourcemap upload dist`. The image holds the binary only, runs as a non-root user (uid 65532) in `/work`; for a command that writes in the mounted directory (`sourcemap inject`), add `--user "$(id -u):$(id -g)"`. Pass the configuration as environment variables (`-e SENTRY_URL -e SENTRY_AUTH_TOKEN -e SENTRY_ORG -e SENTRY_PROJECT`): a `.sentryclirc` is only read from `/work` (with `--user`, the home directory of the image is not yours). Tags: the version (`0.2.0`) and `latest`.
-- **Binary**: download `errilo-cli-<platform>` from the [GitHub Releases](https://github.com/geterrilo/cli/releases) (Linux x64 and arm64, macOS x64 and arm64, Windows x64), check it against `SHA256SUMS`, make it executable. It runs without Node.js, in any CI.
+- **Binary**: download `errilo-cli-<platform>` from the [GitHub Releases](https://github.com/geterrilo/cli/releases) (Linux x64 and arm64, glibc: `linux-x64`; musl, Alpine: `linux-x64-musl`, `linux-arm64-musl`; macOS x64 and arm64, Windows x64), check it against `SHA256SUMS`, make it executable. It runs without Node.js, in any CI.
 
 ## Usage
 

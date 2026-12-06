@@ -38,15 +38,26 @@ detect_target() {
     aarch64 | arm64) arch=arm64 ;;
     *) fail "unsupported architecture: $arch (supported: x64, arm64)." ;;
   esac
-  if [ "$os" = linux ] && is_musl; then
-    fail "Linux with musl (Alpine) is not supported yet: use a glibc-based image (Debian, Ubuntu)."
-  fi
-  printf '%s-%s' "$os" "$arch"
+  libc=
+  if [ "$os" = linux ] && is_musl; then libc=-musl; fi
+  printf '%s-%s%s' "$os" "$arch" "$libc"
 }
 
 is_musl() {
+  # ldd tells the libc that runs here (the ldd of musl exits with 1: never let set -e stop on it).
+  # The musl package of Debian or Ubuntu leaves /lib/ld-musl-* on a glibc machine: files only
+  # count when no glibc loader is there.
+  if command -v ldd > /dev/null 2>&1; then
+    ldd_out=$(ldd --version 2>&1 || true)
+    case "$ldd_out" in
+      *[Mm][Uu][Ss][Ll]*) return 0 ;;
+      *GNU* | *[Gg][Ll][Ii][Bb][Cc]*) return 1 ;;
+    esac
+  fi
+  for loader in /lib64/ld-linux-x86-64.so.2 /lib/ld-linux-aarch64.so.1 /lib/ld-linux-x86-64.so.2 /lib64/ld-linux-aarch64.so.1; do
+    if [ -e "$loader" ]; then return 1; fi
+  done
   if ls /lib/ld-musl-* > /dev/null 2>&1; then return 0; fi
-  if command -v ldd > /dev/null 2>&1 && ldd --version 2>&1 | grep -qi musl; then return 0; fi
   return 1
 }
 
@@ -116,17 +127,24 @@ main() {
   fi
 
   chmod 755 "$tmp/$asset"
+  # Run the verified binary before writing anything in the install directory.
+  installed=$("$tmp/$asset" --version 2> /dev/null || true)
+  if [ -z "$installed" ]; then
+    case "$target" in
+      *-musl) fail "errilo-cli does not run on this machine: nothing was installed. On Alpine, install libstdc++ first: apk add libstdc++" ;;
+    esac
+    fail "errilo-cli does not run on this machine: nothing was installed."
+  fi
+  if [ -n "$version" ] && [ "$installed" != "errilo-cli $version" ]; then
+    fail "downloaded $installed instead of $version: nothing was installed."
+  fi
+
   # Copy next to the destination, then rename: the binary is replaced in one step.
   staged=$(mktemp "$dir/.errilo-cli.XXXXXX") || fail "cannot write to $dir"
   cp "$tmp/$asset" "$staged" || { rm -f "$staged"; fail "cannot write to $dir"; }
   chmod 755 "$staged"
   mv -f "$staged" "$dir/errilo-cli" || { rm -f "$staged"; fail "cannot write to $dir"; }
 
-  installed=$("$dir/errilo-cli" --version 2> /dev/null || true)
-  [ -n "$installed" ] || fail "errilo-cli was copied to $dir but does not run on this machine."
-  if [ -n "$version" ] && [ "$installed" != "errilo-cli $version" ]; then
-    fail "installed $installed instead of $version."
-  fi
   say "Installed $installed in $dir/errilo-cli"
   case ":$PATH:" in
     *":$dir:"*) ;;
