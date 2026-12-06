@@ -26,6 +26,11 @@ node_alpine=node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bd
 node_slim=node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 debian=debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
+# Pulled first: the progress of a pull goes to stderr and would end up in the output of a check.
+for image in "$alpine" "$node_alpine" "$node_slim" "$debian"; do
+  docker pull --quiet "$image" > /dev/null
+done
+
 failures=0
 check() {
   if [ "$2" = ok ]; then echo "ok   $1"; else echo "FAIL $1"; failures=$((failures + 1)); fi
@@ -35,7 +40,7 @@ check() {
 # has it, the plain alpine image does not); the glibc binary does not.
 alpine_run() {
   docker run --rm -v "$dist:/dist:ro" -v "$root/test/fixtures:/fixtures:ro" "$alpine" \
-    sh -c "apk add --no-cache libstdc++ > /dev/null && $1"
+    sh -c "apk add --no-cache libstdc++ > /dev/null 2>&1 && $1"
 }
 out=$(alpine_run '/dist/errilo-cli-linux-x64-musl --version' 2>&1) || out="failed: $out"
 if [ "$out" = "errilo-cli $version" ]; then
