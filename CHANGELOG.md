@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/geterrilo/cli/compare/v0.1.2...v0.1.3) (2026-12-06)
+
+
+### Features
+
+* publish musl binaries for Alpine ([d17b94a](https://github.com/geterrilo/cli/commit/d17b94a30bc132f27117c7724945f4a98fe3b316)), closes [#34](https://github.com/geterrilo/cli/issues/34)
+
 ## [0.1.2](https://github.com/geterrilo/cli/compare/v0.1.1...v0.1.2) (2026-12-05)
 
 
