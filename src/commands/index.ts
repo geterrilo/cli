@@ -1,6 +1,7 @@
 import { authCommand } from './auth.ts'
 import { contextCommand } from './context.ts'
 import { curlCommand } from './curl.ts'
+import { deployCommand } from './deploy.ts'
 import { devCommand } from './dev.ts'
 import { doctorCommand } from './doctor.ts'
 import { helpCommand } from './help.ts'
@@ -16,6 +17,7 @@ export const commands: readonly Command[] = [
   authCommand,
   contextCommand,
   curlCommand,
+  deployCommand,
   devCommand,
   doctorCommand,
   helpCommand,

@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `auth login`, `auth logout`. Blocking a deployment that breaks, spotting the risk of a pull request, reproducing an error and checking filtered personal data are in development.
+> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `auth login`, `auth logout`, `deploy check`. Spotting the risk of a pull request, reproducing an error and checking filtered personal data are in development.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -68,11 +68,15 @@ A project given as `<org>/<project>` also sets the organization, unless one is s
 
 ### Exit codes
 
-| Code | Meaning                                                           |
-| ---- | ----------------------------------------------------------------- |
-| `0`  | Success                                                           |
-| `1`  | Error (network, server, invalid data)                             |
-| `2`  | Invalid command line: unknown command or option, missing argument |
+| Code | Meaning                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------ |
+| `0`  | Success                                                                                    |
+| `1`  | Error (network, server, invalid data)                                                      |
+| `2`  | Invalid command line: unknown command or option, missing argument                          |
+| `3`  | `deploy check --fail-on degraded`: the release is degraded                                 |
+| `4`  | `deploy check`: no verdict (Errilo unreachable or failing, unknown release, token refused) |
+
+`deploy check` is the one command where `1` means "the release is broken": it never exits `1` for anything else, and never exits `0` when Errilo could not answer.
 
 ## Commands
 
@@ -216,6 +220,52 @@ errilo-cli dev
 ```
 
 A local server takes the events of any Sentry SDK (envelopes, gzip included) and prints each error: message, request, the frames of the app (newest first, dependencies folded), the exceptions it came from and the last breadcrumbs. Frames of a minified build are mapped back to the source when its source maps are found (`--build <dir>`, repeatable; default: `dist`, `build`, `out`...), by debug ID or by path. Options: `--port` (default 8031, `0` for any free port), `--host` (default `127.0.0.1`, this machine only). Events are never kept nor sent to Errilo.
+
+### `deploy check [<org>/]<version>`
+
+Block a deployment that breaks: asks Errilo whether a release made new issues appear, reopened resolved ones (regressions) or raised the error rate since a point in time, and exits accordingly. The organization and the project come from the configuration; the token needs the `project:read` scope.
+
+```sh
+errilo-cli deploy check "$GITHUB_SHA" --wait 10m
+errilo-cli deploy check 1.2.3 --since 30m --environment production --fail-on degraded --json
+```
+
+| Option                    | Description                                                                                                                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--since <when>`          | Start of the window: a duration before now (`30s`, `10m`, `2h`, `1d`) or an ISO 8601 date with a time zone, at most 24 hours ago. Resolved when the command starts. Required without `--wait` |
+| `--wait <duration>`       | Wait (at most `1h`), then check. Without `--since`, the window starts when the command starts                                                                                                 |
+| `-e`, `--environment <e>` | Only count the new issues and events of this environment                                                                                                                                      |
+| `--fail-on degraded`      | Exit `3` when the release is degraded (otherwise `0` with a warning)                                                                                                                          |
+| `--json`                  | One JSON object: Errilo's answer, a `url` on each issue and `exitCode`; with no verdict: `{ "verdict": null, "error": { "code", "message" }, "exitCode": 4 }`                                 |
+
+The verdict is `broken` (exit `1`) with a new issue or a regression of the release since `since`; `degraded` when the release's event rate is at least twice the previous release's (with at least 10 events); `ok` (exit `0`) otherwise. Exit `4` means Errilo gave no verdict: do not roll back on it, alert instead. With `--json`, a usage error (exit `2`) prints no JSON: its message goes to stderr. A GitHub Actions job that deploys, then rolls back when the release breaks:
+
+```yaml
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./deploy.sh # your deployment
+      - name: Check the release
+        id: check
+        env:
+          SENTRY_URL: https://errilo.example.com
+          SENTRY_AUTH_TOKEN: ${{ secrets.ERRILO_TOKEN }} # project:read scope
+          SENTRY_ORG: my-org
+          SENTRY_PROJECT: my-project
+        run: |
+          code=0
+          errilo-cli deploy check "$GITHUB_SHA" --wait 10m --environment production || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+      - name: Roll back
+        if: ${{ failure() && steps.check.outputs.code == '1' }}
+        run: ./rollback.sh
+      - name: Errilo gave no verdict, do not roll back
+        if: ${{ failure() && steps.check.outputs.code == '4' }}
+        run: echo "::error::deploy check gave no verdict, check Errilo and the release by hand"
+```
 
 ## Development
 

@@ -1,4 +1,4 @@
-import { replaceControls } from '../text.ts'
+import { oneLine } from '../text.ts'
 import type { LocalSourceMaps, OriginalPosition } from './symbolicate.ts'
 
 type Json = Record<string, unknown>
@@ -31,12 +31,7 @@ const MAX_TEXT = 500
  */
 export function clean(value: unknown, max = MAX_TEXT): string {
   const text = typeof value === 'string' ? value : value === undefined ? '' : JSON.stringify(value)
-  const safe = replaceControls(text ?? '')
-    .replaceAll('\r', '')
-    // One value, one line: a newline in an event could fake the lines of another one.
-    .replaceAll('\n', ' ⏎ ')
-    .replaceAll('\t', ' ')
-  return safe.length > max ? `${safe.slice(0, max)}…` : safe
+  return oneLine(text ?? '', { max, lineBreak: ' ⏎ ' })
 }
 
 function timeOf(timestamp: unknown): string {

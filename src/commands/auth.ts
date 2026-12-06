@@ -5,7 +5,7 @@ import { forgetLogin, readStoredLogins, saveLogin, tokenOf } from '../credential
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient, HttpError } from '../http.ts'
-import { replaceControls } from '../text.ts'
+import { oneLine } from '../text.ts'
 import { VERSION } from '../version.ts'
 import type { Command, CommandContext } from './types.ts'
 
@@ -129,11 +129,6 @@ async function postForm(
     body: typeof body === 'object' && body !== null ? body : {},
     retryAfter: Number.isFinite(retry) && retry > 0 ? retry : undefined,
   }
-}
-
-/** Text of the server shown on one line: no control characters, no line of its own to fake. */
-function oneLine(text: string): string {
-  return replaceControls(text).replace(/[\t\r\n]+/g, ' ')
 }
 
 /**

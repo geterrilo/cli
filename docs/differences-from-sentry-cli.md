@@ -45,9 +45,9 @@ Compared with: `sentry` 4.2.0 and its public documentation ([cli.sentry.dev](htt
 
 ## Exit codes
 
-| Sentry CLI v4                                                                                                                      | errilo-cli                                       | Impact                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| Grouped codes: `1x` authentication, `2x` input or configuration (e.g. `21` for an empty or missing directory), `3x` API or network | `0` success, `1` error, `2` invalid command line | Check if a script tests a specific code; none if it only tests success or failure |
+| Sentry CLI v4                                                                                                                      | errilo-cli                                                                                                                                                           | Impact                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Grouped codes: `1x` authentication, `2x` input or configuration (e.g. `21` for an empty or missing directory), `3x` API or network | `0` success, `1` error, `2` invalid command line; `deploy check` (no Sentry CLI equivalent) also uses `3` (degraded, with `--fail-on degraded`) and `4` (no verdict) | Check if a script tests a specific code; none if it only tests success or failure |
 
 ## Output
 

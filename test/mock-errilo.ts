@@ -54,6 +54,12 @@ export interface MockErriloOptions {
     token?: string
     revokeStatus?: number
   }
+  /**
+   * `deploy check`: the answer of `GET /api/v1/organizations/<org>/projects/<project>/release-check`.
+   * `body` is merged over a healthy answer built from the query (a string is sent as is, not as
+   * JSON); with a `status` other than 200 it is the error body.
+   */
+  releaseCheck?: { status?: number; body?: Record<string, unknown> | string }
   /** `doctor sourcemaps`: the diagnosis of the events of acme/web, by event id (others: 404). */
   symbolication?: Record<string, unknown>
 }
@@ -136,6 +142,30 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
         const event = issueRoute[3]
         if (!(issue.events ?? []).includes(event)) return notFound('event_not_found')
         return Response.json({ request: issue.requests?.[event] ?? null })
+      }
+      const releaseCheck =
+        /^(?:\/errilo)?\/api\/v1\/organizations\/([^/]+)\/projects\/([^/]+)\/release-check$/.exec(
+          url.pathname,
+        )
+      if (releaseCheck) {
+        const { status = 200, body } = options.releaseCheck ?? {}
+        if (typeof body === 'string') return new Response(body, { status })
+        if (status !== 200) return Response.json(body ?? { code: 'error' }, { status })
+        const now = new Date().toISOString()
+        return Response.json({
+          project: { slug: decodeURIComponent(releaseCheck[2] as string), name: 'Web' },
+          version: url.searchParams.get('version'),
+          environment: url.searchParams.get('environment'),
+          since: url.searchParams.get('since'),
+          until: now,
+          verdict: 'ok',
+          reasons: [],
+          newIssues: { total: 0, items: [] },
+          regressedIssues: { total: 0, items: [] },
+          events: { count: 40, perMinute: 4, previous: null, ratio: null },
+          thresholds: { degradedRatio: 2, minEvents: 10 },
+          ...body,
+        })
       }
       const symbolication =
         /^\/api\/v1\/organizations\/acme\/projects\/web\/events\/([^/]+)\/symbolication$/.exec(

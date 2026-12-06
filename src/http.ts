@@ -1,7 +1,7 @@
 import type { Config } from './config.ts'
 import { CliError } from './errors.ts'
 import type { Logger } from './logger.ts'
-import { replaceControls } from './text.ts'
+import { oneLine } from './text.ts'
 import { VERSION } from './version.ts'
 
 const TIMEOUT_MS = 60_000
@@ -88,11 +88,24 @@ export class ErriloClient {
     let detail = ''
     try {
       // sentry-cli routes answer `{ detail }`, the routes of /api/v1 `{ code, message }`.
-      const body = (await response.json()) as { detail?: unknown; message?: unknown }
-      const text = body.detail ?? body.message
+      const body = (await response.json()) as {
+        detail?: unknown
+        message?: unknown
+        errors?: unknown
+      }
+      // The 422 of /api/v1 name the refused fields: `{ errors: [{ field, code, message }] }`.
+      const fields = Array.isArray(body.errors)
+        ? body.errors
+            .map((error: { field?: unknown }) => error?.field)
+            .filter((field): field is string => typeof field === 'string')
+        : []
+      const text =
+        body.detail ??
+        body.message ??
+        (fields.length > 0 ? `invalid field: ${fields.join(', ')}` : undefined)
       if (typeof text === 'string') {
         // Shown in a terminal, on one line: no control characters from the server.
-        const safe = replaceControls(this.#redact(text)).replace(/[\t\r\n]+/g, ' ')
+        const safe = oneLine(this.#redact(text))
         detail = `: ${safe}`
       }
     } catch {

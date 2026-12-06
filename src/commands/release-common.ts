@@ -20,15 +20,16 @@ export function parseReleaseRef(
   subcommand: string,
   positionals: readonly string[],
   config: Config,
+  command = 'release',
 ): { org: string; version: string } {
   if (positionals.length !== 1) {
-    throw new UsageError(`release ${subcommand} takes exactly one version`)
+    throw new UsageError(`${command} ${subcommand} takes exactly one version`)
   }
   const value = positionals[0] as string
   const slash = value.indexOf('/')
   const org = slash > 0 ? value.slice(0, slash) : config.org?.value
   const version = slash > 0 ? value.slice(slash + 1) : value
-  if (version.trim() === '') throw new UsageError(`release ${subcommand}: the version is empty`)
+  if (version.trim() === '') throw new UsageError(`${command} ${subcommand}: the version is empty`)
   if (!org) throw new CliError('missing organization: set SENTRY_ORG, --org or <org>/<version>')
   return { org, version }
 }
