@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/geterrilo/cli/compare/v0.1.3...v1.0.0) (2026-12-06)
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([a5f5957](https://github.com/geterrilo/cli/commit/a5f59573de093c3de7e19e8c7cf32cb648111bf8))
+
 ## [0.1.3](https://github.com/geterrilo/cli/compare/v0.1.2...v0.1.3) (2026-12-06)
 
 
