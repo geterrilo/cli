@@ -1,6 +1,6 @@
 {
   "name": "@errilo/cli",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Errilo CLI: a drop-in replacement for Sentry CLI, plus commands Sentry does not have.",
   "license": "MIT",
   "author": "IOfate",

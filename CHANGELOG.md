@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/geterrilo/cli/compare/v1.0.0...v1.1.0) (2026-12-06)
+
+
+### Features
+
+* add deploy check to block a deployment that breaks ([15078ce](https://github.com/geterrilo/cli/commit/15078ce8dfe8555c092594ac86c3604d0a88c316)), closes [#20](https://github.com/geterrilo/cli/issues/20)
+
 ## [1.0.0](https://github.com/geterrilo/cli/compare/v0.1.3...v1.0.0) (2026-12-06)
 
 
