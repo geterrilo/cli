@@ -121,7 +121,8 @@ jobs:
     name: Publish ${{ needs.release-please.outputs.tag }}
     needs: [release-please, build]
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Up to 60 minutes of waiting for npm (below), plus the uploads and the publications.
+    timeout-minutes: 80
     permissions:
       contents: write
       id-token: write
@@ -166,13 +167,14 @@ jobs:
           for package in npm-dist/cli-*/; do publish "$package"; done
           # The launcher last, once every platform tarball can be downloaded: before that, a fresh
           # install would get a launcher without its binary (npm skips a missing optional package).
+          # npm can take long to serve a new tarball: about 45 minutes for one package of 1.0.0.
           for package in npm-dist/cli-*/; do
             name=$(node -p "require('./$package/package.json').name")
             version=$(node -p "require('./$package/package.json').version")
             tarball="https://registry.npmjs.org/$name/-/${name#@errilo/}-$version.tgz"
-            for attempt in $(seq 1 60); do
+            for attempt in $(seq 1 180); do
               if curl -fsI "$tarball" > /dev/null 2>&1; then break; fi
-              if [ "$attempt" -eq 60 ]; then echo "$tarball is still not available after 20 minutes"; exit 1; fi
+              if [ "$attempt" -eq 180 ]; then echo "$tarball is still not available after 60 minutes"; exit 1; fi
               sleep 20
             done
             echo "$tarball is available"
