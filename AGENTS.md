@@ -12,6 +12,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 - **Only the latest Sentry CLI syntax** (v4: singular `sourcemap`, `release`). An older syntax gets a `UsageError` naming the v4 command; never an alias of an older syntax. Only the aliases the latest version itself accepts are kept (v4: `sourcemaps` for `sourcemap`, `release new` for `release create`), through `Command.aliases` or the subcommand aliases of a command. The v3 syntax and the v4 commands not covered are explained by `src/compat.ts`, never run.
 - **No telemetry**: requests only go to the configured Errilo URL. The default URL is Errilo's, never `sentry.io`.
 - **Tokens never appear** in output, error messages or debug logs.
+- **Everything public is in English**: issues, issue comments, pull requests, commits, docs and code comments. The repository is public, and English is what lets contributors and users who do not read French follow the project.
 - **Conventional Commits in English** (enforced by commitlint in CI). SemVer from `0.1.0`; version and changelog are generated from commits.
 - **Oxlint lints, Biome formats.** Biome's linter stays disabled (`biome.json`); lint rules go in `.oxlintrc.json`.
 - **Workflows only get `contents: read`**, except `release.yml` (geterrilo/cli#3): `contents: write` and `pull-requests: write` for release-please, `contents: write` and `id-token: write` for the publish job, `packages: write` for the docker job, none for the homebrew job (it writes to geterrilo/homebrew-tap with `secrets.HOMEBREW_TAP_TOKEN`, a fine-grained token limited to that repository); none of them runs code of the repository. No secrets in the repository.
@@ -48,7 +49,7 @@ Rules for any AI coding agent (Claude Code, Codex, Cursor, Copilot...) working o
 
 ## Tickets and tests
 
-- Issues are GitHub issues of `geterrilo/cli`, read with `gh` (see `docs/agents/issue-tracker.md`). The issue is the spec of a change: its scope, out of scope, acceptance criteria and forbidden cases (`Cas interdits`).
+- Issues are GitHub issues of `geterrilo/cli`, read with `gh` (see `docs/agents/issue-tracker.md`). The issue is the spec of a change: its scope, out of scope, acceptance criteria and forbidden cases (`Forbidden cases`).
 - One ticket = one command or one building block, with its tests, in one commit with `Closes #<n>`. The maintainer pushes to `main` directly; contributors open a pull request from a fork ([CONTRIBUTING.md](CONTRIBUTING.md)).
 - **Releases**: release-please keeps a release pull request up to date from the commits of `main` (version and `CHANGELOG.md`). Merging it publishes the release: GitHub Release with the binaries and `SHA256SUMS`, then npm. Never edit `CHANGELOG.md` or the version by hand, never republish a version.
 - **`docs/differences-from-sentry-cli.md` is updated in the same commit** as any change to a command or the configuration: every difference from Sentry CLI v4, with its impact (None, Check, Change). Developers and agents read it before switching.

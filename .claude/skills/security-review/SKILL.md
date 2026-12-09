@@ -94,7 +94,7 @@ THIS REPOSITORY (errilo-cli, see AGENTS.md):
 - The token must only be sent to the configured Errilo URL (`src/http.ts`); it never appears in output, errors or debug logs.
 - Responses of the Errilo server are semi-trusted: a response must never make the CLI send the token or data elsewhere.
 - Files of the build directory may come from a compromised dependency: the CLI never writes outside the given directory, never follows a symbolic link, and never uploads a file that was not asked for (only JavaScript files and their `.map` source maps).
-- The forbidden cases (`Cas interdits`) of the GitHub issue of the change are security requirements: check that the diff prevents each of them.
+- The forbidden cases (`Forbidden cases`) of the GitHub issue of the change are security requirements: check that the diff prevents each of them.
 
 Additional notes:
 - Even if something is only exploitable from the local network, it can still be a HIGH severity issue

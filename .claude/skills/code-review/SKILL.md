@@ -31,7 +31,7 @@ The spec is always the **GitHub issue** the change implements, read with `gh` as
 3. The number in the branch name (`feat/27-roles-adonisjs` → `#27`).
 4. If none is found, ask the user for the issue number. Only if they say there is no issue does the **Spec** sub-agent skip and report "no issue: spec not checked".
 
-Read every issue found: `gh issue view <n> --repo <owner>/<repo> --json number,title,body,labels,comments`. Read the whole body, comments included: the scope (`À faire`), what is out of scope (`Hors périmètre`), the acceptance criteria (`Critères d'acceptation`), the forbidden cases (`Cas interdits`) and the dependencies (`Dépendances`). When the issue is part of an epic or names a decision record (an ADR), read those too: they are part of the spec.
+Read every issue found: `gh issue view <n> --repo <owner>/<repo> --json number,title,body,labels,comments`. Read the whole body, comments included: the scope (`To do`), what is out of scope (`Out of scope`), the acceptance criteria (`Acceptance criteria`), the forbidden cases (`Forbidden cases`) and the dependencies (`Dependencies`). When the issue is part of an epic or names a decision record (an ADR), read those too: they are part of the spec.
 
 ### 3. Identify the standards sources
 
@@ -71,7 +71,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - Both diff commands and the commit list.
 - The full contents of the issue (body and comments) and of the epic or ADR it names, pasted in: the sub-agent has no other access to them.
-- The brief: "Report: (a) requirements the issue asked for that are missing or partial, acceptance criteria included; (b) forbidden cases (`Cas interdits`) that the diff does not prevent, or prevents without a test; (c) behaviour in the diff that wasn't asked for, or that the issue puts out of scope (`Hors périmètre`); (d) requirements that look implemented but where the implementation looks wrong. Quote the issue line for each finding. Under 400 words."
+- The brief: "Report: (a) requirements the issue asked for that are missing or partial, acceptance criteria included; (b) forbidden cases (`Forbidden cases`) that the diff does not prevent, or prevents without a test; (c) behaviour in the diff that wasn't asked for, or that the issue puts out of scope (`Out of scope`); (d) requirements that look implemented but where the implementation looks wrong. Quote the issue line for each finding. Under 400 words."
 
 If there is no issue, skip the Spec sub-agent and note this in the final report.
 
