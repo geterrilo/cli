@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/geterrilo/cli/compare/v1.1.0...v1.2.0) (2026-12-11)
+
+
+### Features
+
+* add event view to print the JSON of an event ([2f5c305](https://github.com/geterrilo/cli/commit/2f5c305c9702f3feb555f491964962a0af2f3788)), closes [#42](https://github.com/geterrilo/cli/issues/42)
+
 ## [1.1.0](https://github.com/geterrilo/cli/compare/v1.0.0...v1.1.0) (2026-12-06)
 
 
