@@ -5,7 +5,7 @@
  * behavior of `sentry` 4.2.0 on the command line. Nothing here ever runs a command.
  */
 
-const DIFFERENCES_URL =
+export const DIFFERENCES_URL =
   'https://github.com/geterrilo/cli/blob/main/docs/differences-from-sentry-cli.md'
 
 /** A v3 command: its first words, and what to run instead. */
@@ -64,7 +64,7 @@ const V3_COMMANDS: readonly V3Command[] = [
   { words: ['issues'], v4: 'sentry issue' },
   { words: ['monitors'], v4: 'sentry monitor' },
   { words: ['repos'], v4: 'sentry repo' },
-  { words: ['events'], v4: 'sentry event' },
+  { words: ['events', 'list'], v4: 'sentry event list' },
 ]
 
 /** Top-level commands of Sentry CLI v4 that errilo-cli does not cover (yet). */
@@ -82,7 +82,6 @@ const V4_NOT_COVERED = new Set([
   'debug-files',
   'docs',
   'dsn',
-  'event',
   'explore',
   'feedback',
   'init',
@@ -122,6 +121,7 @@ const V4_SUBCOMMANDS_NOT_COVERED: Readonly<Record<string, Readonly<Record<string
     restore: '',
     'propose-version': '',
   },
+  event: { list: '', send: '', analytics: '' },
   sourcemap: { resolve: '' },
   auth: {
     list: '',

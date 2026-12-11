@@ -1,7 +1,7 @@
 import { oneLine } from '../text.ts'
 import type { LocalSourceMaps, OriginalPosition } from './symbolicate.ts'
 
-type Json = Record<string, unknown>
+export type Json = Record<string, unknown>
 
 interface Frame {
   function?: string
@@ -44,9 +44,13 @@ function timeOf(timestamp: unknown): string {
   return Number.isNaN(date.getTime()) ? '--:--:--' : date.toTimeString().slice(0, 8)
 }
 
-const asArray = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : [])
+export const asArray = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : [])
 
-function messageOf(event: Json): string | undefined {
+/** A JSON object: not null, not an array. */
+export const isObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+export function messageOf(event: Json): string | undefined {
   const message = event.message ?? (event.logentry as Json | undefined)
   if (typeof message === 'string') return message
   if (message && typeof message === 'object') {
@@ -73,10 +77,14 @@ interface MappedFrame {
   original: OriginalPosition | undefined
 }
 
-function mapFrame(frame: Frame, maps: LocalSourceMaps, debugIds: Map<string, string>): MappedFrame {
+function mapFrame(
+  frame: Frame,
+  maps: LocalSourceMaps | undefined,
+  debugIds: Map<string, string>,
+): MappedFrame {
   const file = frame.abs_path ?? frame.filename
   const original =
-    file && frame.lineno && frame.colno
+    maps && typeof file === 'string' && frame.lineno && frame.colno
       ? maps.lookup(file, frame.lineno, frame.colno, debugIds.get(file))
       : undefined
   return { frame, original }
@@ -97,12 +105,16 @@ function renderFrame({ frame, original }: MappedFrame, calledAs: string | undefi
   return `    at ${fn} (${clean(where, 200)})`
 }
 
-/** Newest call first, like a Node.js stack trace; dependencies are folded when the app has frames. */
-function renderFrames(
-  frames: Frame[],
-  maps: LocalSourceMaps,
-  debugIds: Map<string, string>,
+/**
+ * Newest call first, like a Node.js stack trace; dependencies are folded when the app has frames.
+ * Without `maps`, the frames are shown as they are. Entries that are not objects are ignored.
+ */
+export function renderFrames(
+  rawFrames: readonly unknown[],
+  maps: LocalSourceMaps | undefined,
+  debugIds: Map<string, string> = new Map(),
 ): string[] {
+  const frames = rawFrames.filter(isObject) as Frame[]
   // Oldest first, as the SDK sends them: frame i is called from frame i - 1.
   const mapped = frames.map((frame) => mapFrame(frame, maps, debugIds))
   const named = mapped.map((entry, index) => ({

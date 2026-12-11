@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `auth login`, `auth logout`, `deploy check`. Spotting the risk of a pull request, reproducing an error and checking filtered personal data are in development.
+> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `auth login`, `auth logout`, `deploy check`. Spotting the risk of a pull request, reproducing an error and checking filtered personal data are in development.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -208,6 +208,18 @@ errilo-cli curl 123 --base-url http://localhost:3000
 ```
 
 The request is the one of the latest event of the issue (or of `--event <id>`) as Errilo kept it: method, path, query, headers and body; `--base-url` sends it to your environment (needed when the host was filtered, an IP address for instance). The command is printed, never run, for a POSIX shell. Values filtered at ingestion stay `[Filtered]`, with a warning; Credentials are always `[Filtered]`, even when ingestion kept them: `Authorization`, `Proxy-Authorization`, cookies, and `X-...-Key`, `-Token`, `-Secret` or `-Auth` headers. Needs a token with the `issues:read` (or `project:read`) scope.
+
+### `event view [<org>/<project>] <event-id>`
+
+Get the raw JSON of an event, for a script or for Errilo's free tools (source map validator, PII scrubber):
+
+```sh
+errilo-cli event view <event-id> --json > event.json
+errilo-cli event view acme/web 0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e   # a short summary
+errilo-cli event view "https://app.errilo.com/acme/issues/12?event=0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e" --json
+```
+
+`--json` prints the payload Errilo kept, byte for byte: as the SDK sent it, cleaned at ingestion, so its frames are the SDK's, possibly minified, before any source map. Without it: the exception (and those it came from), its frames (newest first, the app's first), release, environment, event id and time, with the control characters of the event replaced. `<event-id>` is a UUID or 32 hexadecimal characters; the organization and project come from the configuration unless given. The link of an event is only read: it must point to the configured Errilo. The JSON of an event is kept only during the retention of the plan: after that the command fails (exit code 1). Not covered: `-w`, `--spans`, `-f`, `--fields`, several events, selectors. Needs a token with the `project:read` scope.
 
 ### `dev`
 

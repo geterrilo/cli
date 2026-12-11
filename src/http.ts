@@ -8,11 +8,14 @@ const TIMEOUT_MS = 60_000
 
 export class HttpError extends CliError {
   readonly status: number
+  /** The `code` of the `{ code, message }` body of a route of /api/v1 (`payload_expired`...), when plain. */
+  readonly code: string | undefined
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message)
     this.name = 'HttpError'
     this.status = status
+    this.code = code
   }
 }
 
@@ -81,17 +84,27 @@ export class ErriloClient {
       `${init.method ?? 'GET'} ${url.pathname} ${response.status} (${Date.now() - started} ms)`,
     )
     if (response.ok) return response
-    throw new HttpError(await this.#errorMessage(response, url), response.status)
+    const { message, code } = await this.#errorOf(response, url)
+    throw new HttpError(message, response.status, code)
   }
 
-  async #errorMessage(response: Response, url: URL): Promise<string> {
+  async #errorOf(
+    response: Response,
+    url: URL,
+  ): Promise<{ message: string; code: string | undefined }> {
     let detail = ''
+    let code: string | undefined
     try {
       // sentry-cli routes answer `{ detail }`, the routes of /api/v1 `{ code, message }`.
       const body = (await response.json()) as {
+        code?: unknown
         detail?: unknown
         message?: unknown
         errors?: unknown
+      }
+      // A code is a short identifier (`payload_expired`): anything else is not kept.
+      if (typeof body.code === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(body.code)) {
+        code = body.code
       }
       // The 422 of /api/v1 name the refused fields: `{ errors: [{ field, code, message }] }`.
       const fields = Array.isArray(body.errors)
@@ -117,7 +130,10 @@ export class ErriloClient {
         : response.status === 403
           ? ` (the token needs the ${this.#scope} scope)`
           : ''
-    return `Errilo answered ${response.status} on ${url.pathname}${detail}${hint}`
+    return {
+      message: `Errilo answered ${response.status} on ${url.pathname}${detail}${hint}`,
+      code,
+    }
   }
 
   #redact(text: string): string {

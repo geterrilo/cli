@@ -4,6 +4,7 @@ import { curlCommand } from './curl.ts'
 import { deployCommand } from './deploy.ts'
 import { devCommand } from './dev.ts'
 import { doctorCommand } from './doctor.ts'
+import { eventCommand } from './event.ts'
 import { helpCommand } from './help.ts'
 import { infoCommand } from './info.ts'
 import { ingestCommand } from './ingest.ts'
@@ -20,6 +21,7 @@ export const commands: readonly Command[] = [
   deployCommand,
   devCommand,
   doctorCommand,
+  eventCommand,
   helpCommand,
   infoCommand,
   ingestCommand,

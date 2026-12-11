@@ -40,7 +40,13 @@ export interface MockErriloOptions {
   /** `context` and `curl`: the issues of organization `acme`, by id. Others answer 404. */
   issues?: Record<
     number,
-    { prompt?: string; events?: string[]; requests?: Record<string, unknown> }
+    {
+      prompt?: string
+      events?: string[]
+      requests?: Record<string, unknown>
+      /** `event view <link>`: the `project.slug` of `GET .../issues/<id>` (default: web), as sent. */
+      project?: unknown
+    }
   >
   /** Status of every route of the issues (403: a token without issues:read). */
   issuesStatus?: number
@@ -60,6 +66,12 @@ export interface MockErriloOptions {
    * JSON); with a `status` other than 200 it is the error body.
    */
   releaseCheck?: { status?: number; body?: Record<string, unknown> | string }
+  /**
+   * `event view`: the raw payload of the events of acme/web, by event id, sent as is (a string
+   * or bytes); `{ expired: true }` answers 404 `payload_expired`. Others: 404 `event_not_found`.
+   * Honours `issuesStatus`.
+   */
+  eventPayloads?: Record<string, string | Uint8Array | { expired: true }>
   /** `doctor sourcemaps`: the diagnosis of the events of acme/web, by event id (others: 404). */
   symbolication?: Record<string, unknown>
 }
@@ -142,6 +154,40 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
         const event = issueRoute[3]
         if (!(issue.events ?? []).includes(event)) return notFound('event_not_found')
         return Response.json({ request: issue.requests?.[event] ?? null })
+      }
+      const issueOnly = /^\/api\/v1\/organizations\/acme\/issues\/(\d+)$/.exec(url.pathname)
+      if (issueOnly) {
+        if (options.issuesStatus) {
+          return Response.json(
+            { code: 'forbidden', message: 'Forbidden' },
+            { status: options.issuesStatus },
+          )
+        }
+        const issue = options.issues?.[Number(issueOnly[1])]
+        if (!issue) return notFound('issue_not_found')
+        return Response.json({
+          issue: {
+            id: Number(issueOnly[1]),
+            project: { slug: 'project' in issue ? issue.project : 'web' },
+          },
+        })
+      }
+      const eventJson =
+        /^\/api\/v1\/organizations\/acme\/projects\/([^/]+)\/events\/([^/]+)\/json$/.exec(
+          url.pathname,
+        )
+      if (eventJson) {
+        if (options.issuesStatus) {
+          return Response.json(
+            { code: 'forbidden', message: 'Forbidden' },
+            { status: options.issuesStatus },
+          )
+        }
+        if (eventJson[1] !== 'web') return notFound('project_not_found')
+        const payload = options.eventPayloads?.[eventJson[2] as string]
+        if (payload === undefined) return notFound('event_not_found')
+        if (typeof payload === 'object' && 'expired' in payload) return notFound('payload_expired')
+        return new Response(payload, { headers: { 'content-type': 'application/json' } })
       }
       const releaseCheck =
         /^(?:\/errilo)?\/api\/v1\/organizations\/([^/]+)\/projects\/([^/]+)\/release-check$/.exec(
