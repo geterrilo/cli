@@ -174,6 +174,8 @@ Why is the stack trace of an event minified? Errilo's diagnosis, frame by frame:
 errilo-cli doctor sourcemaps 9f0fa7d087fd4c1db6e43552bf7d83c5 --build dist
 ```
 
+Without an event in Errilo, or with nothing to install: the [source map validator](https://www.errilo.com/en/tools/source-map-validator/) checks a build folder and resolves a pasted stack trace in your browser, without uploading them.
+
 ### `auth login`, `auth logout`
 
 Log in without copying a token, even over SSH: `errilo-cli auth login` shows a code and a link, you approve in the browser, and the token is kept in the keychain of the system (else in `~/.config/errilo-cli/credentials.json`, or `%APPDATA%\errilo-cli` on Windows, readable by you only). As with Sentry CLI v4, it comes before `SENTRY_AUTH_TOKEN` (unless `SENTRY_FORCE_ENV_TOKEN` is set), and is only sent to its own Errilo; `info` shows the user.
