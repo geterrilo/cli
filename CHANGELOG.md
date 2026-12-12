@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/geterrilo/cli/compare/v1.2.0...v1.3.0) (2026-12-12)
+
+
+### Features
+
+* add scrub to show what Errilo filters out of an event ([bf8677b](https://github.com/geterrilo/cli/commit/bf8677bb67960a3226b116d0c9f632b1253a3c5d)), closes [#27](https://github.com/geterrilo/cli/issues/27)
+
 ## [1.2.0](https://github.com/geterrilo/cli/compare/v1.1.0...v1.2.0) (2026-12-11)
 
 
