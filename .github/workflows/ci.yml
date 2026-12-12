@@ -87,12 +87,12 @@ jobs:
 
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 24
+          node-version: 26
 
       - name: npm packages (contents, install, run)
         run: bun scripts/npm-packages.ts && bun scripts/check-npm-packages.ts
 
-      - name: Alpine (musl binary, install.sh, npm install in node:24-alpine)
+      - name: Alpine (musl binary, install.sh, npm install in node:26-alpine, launcher on Node.js 18)
         run: sh scripts/test-alpine.sh "$(bun -e 'console.log(require("./package.json").version)')" "$PWD/dist" "$PWD/npm-dist"
 
   commitlint:

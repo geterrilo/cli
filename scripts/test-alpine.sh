@@ -5,8 +5,9 @@
 # 1. the musl binary runs on Alpine (--version, --help, sourcemap inject) and the glibc one does not;
 # 2. install.sh installs the musl binary on Alpine, checked against SHA256SUMS
 #    (scripts/test-install.sh musl), and installs nothing when the binary cannot start;
-# 3. npm picks the package of the libc, from the four Linux packages: musl on node:24-alpine,
-#    glibc on node:24-slim, and errilo-cli --version runs in both;
+# 3. npm picks the package of the libc, from the four Linux packages: musl on node:26-alpine,
+#    glibc on node:26-slim and node:18-slim (the oldest Node.js of the README), and errilo-cli
+#    --version runs in each;
 # 4. glibc with the musl package installed still gets the glibc binary (scripts/test-install.sh glibc).
 #
 #   sh scripts/test-alpine.sh <expected version> <dist directory> <npm-dist directory>
@@ -22,12 +23,13 @@ npm_dist=$3
 root=$(cd "$(dirname "$0")/.." && pwd)
 
 alpine=alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
-node_alpine=node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
-node_slim=node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+node_alpine=node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
+node_slim=node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
+node_oldest=node:18-slim@sha256:f9ab18e354e6855ae56ef2b290dd225c1e51a564f87584b9bd21dd651838830e
 debian=debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # Pulled first: the progress of a pull goes to stderr and would end up in the output of a check.
-for image in "$alpine" "$node_alpine" "$node_slim" "$debian"; do
+for image in "$alpine" "$node_alpine" "$node_slim" "$node_oldest" "$debian"; do
   docker pull --quiet "$image" > /dev/null
 done
 
@@ -130,8 +132,9 @@ npm_libc() {
   fi
 }
 # Arguments: image, suffix of the package that must be installed, suffix of the one that must not.
-npm_libc "$node_alpine" -musl "" node:24-alpine musl
-npm_libc "$node_slim" "" -musl node:24-slim glibc
+npm_libc "$node_alpine" -musl "" node:26-alpine musl
+npm_libc "$node_slim" "" -musl node:26-slim glibc
+npm_libc "$node_oldest" "" -musl node:18-slim glibc
 
 # 4. glibc with the musl package installed (/lib/ld-musl-* exists): install.sh still installs the
 # glibc binary, never the musl one (test-install.sh glibc: install, checksum cases, cmp).
