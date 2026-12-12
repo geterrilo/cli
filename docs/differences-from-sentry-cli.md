@@ -72,7 +72,7 @@ Human-readable output (tables, messages, colors) differs. Do not parse it: messa
 | Other Sentry CLI commands (`issue`, `debug-files`, `cli`, `mcp`...)        | Not covered: an error that says so and links to this page (exit code `2`)                                                                                                                             |
 | A typo (`releasse`, `sourcemap uplaod`)                                    | An error with "did you mean" (exit code `2`)                                                                                                                                                          |
 
-Commands that Sentry CLI does not have (`ingest`, `run`, `doctor`, `deploy check`, `pr-risk`...) are listed in the [README](../README.md).
+Commands that Sentry CLI does not have (`ingest`, `run`, `doctor`, `deploy check`, `scrub`, `pr-risk`...) are listed in the [README](../README.md).
 
 ### `info`
 

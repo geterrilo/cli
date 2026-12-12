@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `auth login`, `auth logout`, `deploy check`. Spotting the risk of a pull request, reproducing an error and checking filtered personal data are in development.
+> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `scrub`, `auth login`, `auth logout`, `deploy check`. Spotting the risk of a pull request and reproducing an error are in development.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -222,6 +222,31 @@ errilo-cli event view "https://app.errilo.com/acme/issues/12?event=0f1e2d3c-4b5a
 ```
 
 `--json` prints the payload Errilo kept, byte for byte: as the SDK sent it, cleaned at ingestion, so its frames are the SDK's, possibly minified, before any source map. Without it: the exception (and those it came from), its frames (newest first, the app's first), release, environment, event id and time, with the control characters of the event replaced. `<event-id>` is a UUID or 32 hexadecimal characters; the organization and project come from the configuration unless given. The link of an event is only read: it must point to the configured Errilo. The JSON of an event is kept only during the retention of the plan: after that the command fails (exit code 1). Not covered: `-w`, `--spans`, `-f`, `--fields`, several events, selectors. Needs a token with the `project:read` scope.
+
+### `scrub <file>`
+
+See what Errilo filters out of an event before it stores anything, with no account and nothing sent:
+
+```sh
+errilo-cli scrub event.json
+# event: 3 changes
+#
+#   message                        Payment failed for [Filtered]
+#   request.headers.Authorization  [Filtered]
+#   extra.password                 [Filtered]
+errilo-cli scrub --json event.json > stored.json
+```
+
+`<file>` is the JSON of an event or of a user feedback, or a Sentry envelope (gzip accepted), `-` for the standard input. The rules are the ones of Errilo's ingestion, published as [`@errilo/scrub`](https://github.com/geterrilo/scrub): `errilo-cli scrub --help` says which version this errilo-cli applies.
+
+| Option            | Description                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `--json`          | Print what Errilo would store, as JSON, one line per event, instead of the list                     |
+| `--truncate-ip`   | As for a project that truncates IP addresses: `user.ip_address` keeps its network only              |
+| `--show-values`   | Also show each value before filtering. Off by default, so that a secret does not end up in a CI log |
+| `-n`, `--dry-run` | Accepted, changes nothing: the command only ever shows                                              |
+
+An event exported from Sentry or from Errilo was already scrubbed once: what is listed is what Errilo would filter on top. The command makes no network request, and reads neither your token nor your configuration.
 
 ### `dev`
 
