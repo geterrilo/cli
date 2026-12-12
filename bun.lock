@@ -5,7 +5,7 @@
     "": {
       "name": "@errilo/cli",
       "dependencies": {
-        "@errilo/scrub": "0.1.1",
+        "@errilo/scrub": "0.1.2",
         "@jridgewell/sourcemap-codec": "1.6.0",
         "fflate": "0.8.3",
         "ignore": "7.0.17",
@@ -87,7 +87,7 @@
 
     "@conventional-changelog/template": ["@conventional-changelog/template@1.4.1", "", {}, "sha512-mHyyEL0eIEqJ6+aF24+AdZRo4bu4W5GdUiCiCx5X7kfDY51ye8GQJ264uOINObrRSKxtSRCOWPpl9hbOy4UzxQ=="],
 
-    "@errilo/scrub": ["@errilo/scrub@0.1.1", "", {}, "sha512-1MajLS7xytqa1EWOTV0SGndi/Y1FAfwo1CQazpWu99OwADz3xjPImmW0F9YyMv8ezJoNpmQ2NbetfOziamb9XA=="],
+    "@errilo/scrub": ["@errilo/scrub@0.1.2", "", {}, "sha512-4Gzl8N+95cBqExpB4tMr5rUlmiVKvxblGE+H7x+vKvqyr7FqVgiHcKFuxHCW219l4MAZOhCAp5Z/dXt4oewZOw=="],
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 

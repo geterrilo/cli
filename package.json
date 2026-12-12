@@ -34,7 +34,7 @@
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@errilo/scrub": "0.1.1",
+    "@errilo/scrub": "0.1.2",
     "@jridgewell/sourcemap-codec": "1.6.0",
     "fflate": "0.8.3",
     "ignore": "7.0.17"
