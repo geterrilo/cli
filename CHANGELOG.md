@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/geterrilo/cli/compare/v1.3.1...v1.3.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **scrub:** apply the rules of @errilo/scrub 0.1.4 ([aed3164](https://github.com/geterrilo/cli/commit/aed3164373ecb4d3b62e9ffb92e97a031bf5f5a8))
+
 ## [1.3.1](https://github.com/geterrilo/cli/compare/v1.3.0...v1.3.1) (2026-12-12)
 
 
