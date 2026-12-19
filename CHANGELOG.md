@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/geterrilo/cli/compare/v1.4.0...v1.4.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** read the project document of multi-document pnpm lock files ([ddf87dc](https://github.com/geterrilo/cli/commit/ddf87dcb85bc1dbc7d856b0283a884d9c7a0b938))
+
 ## [1.4.0](https://github.com/geterrilo/cli/compare/v1.3.2...v1.4.0) (2026-12-19)
 
 
