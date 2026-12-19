@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/geterrilo/cli/compare/v1.4.1...v1.5.0) (2026-12-19)
+
+
+### Features
+
+* **deps:** send the declared Node.js runtime in deps upload ([534df07](https://github.com/geterrilo/cli/commit/534df078e1c43bc5f8e6cbbe6112abd19ea282b2)), closes [#54](https://github.com/geterrilo/cli/issues/54)
+
 ## [1.4.1](https://github.com/geterrilo/cli/compare/v1.4.0...v1.4.1) (2026-12-19)
 
 
