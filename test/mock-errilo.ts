@@ -189,6 +189,21 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
         if (typeof payload === 'object' && 'expired' in payload) return notFound('payload_expired')
         return new Response(payload, { headers: { 'content-type': 'application/json' } })
       }
+      const packagesRoute =
+        /^\/api\/v1\/organizations\/([^/]+)\/projects\/([^/]+)\/releases\/([^/]+)\/packages$/.exec(
+          url.pathname,
+        )
+      if (packagesRoute && request.method === 'PUT') {
+        const body = (await request.json()) as {
+          packages: { ecosystem: string; name: string; version: string }[]
+        }
+        recorded.json = body
+        const version = decodeURIComponent(packagesRoute[3] as string)
+        const releaseCreated = !releases.has(version)
+        if (releaseCreated) releases.set(version, { version, dateReleased: null })
+        const unique = new Set(body.packages.map((p) => `${p.ecosystem}\0${p.name}\0${p.version}`))
+        return Response.json({ version, packages: unique.size, releaseCreated })
+      }
       const releaseCheck =
         /^(?:\/errilo)?\/api\/v1\/organizations\/([^/]+)\/projects\/([^/]+)\/release-check$/.exec(
           url.pathname,

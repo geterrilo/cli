@@ -60,6 +60,12 @@ export class GitRepository {
     return fromUrl ?? basename(this.#run(['rev-parse', '--show-toplevel']))
   }
 
+  /** The commit HEAD points to, or undefined (a repository without any commit). */
+  headCommit(): string | undefined {
+    const sha = this.#run(['rev-parse', 'HEAD'], true)
+    return /^[0-9a-f]{40,64}$/i.test(sha) ? sha : undefined
+  }
+
   /** Whether `sha` is a commit of this history (a shallow clone may not have it). */
   hasCommit(sha: string): boolean {
     return this.#exec(['cat-file', '-e', `${sha}^{commit}`]).ok

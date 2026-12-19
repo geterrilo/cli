@@ -1,0 +1,40 @@
+{
+  "_readme": ["This file locks the dependencies of the project to a known state"],
+  "content-hash": "0123456789abcdef0123456789abcdef",
+  "packages": [
+    {
+      "name": "acme/branch",
+      "version": "dev-main",
+      "notification-url": "https://packagist.org/downloads/"
+    },
+    {
+      "name": "acme/internal",
+      "version": "1.2.0",
+      "dist": { "type": "zip", "url": "https://repo.example.com/dists/acme/internal/1.2.0.zip" },
+      "notification-url": "https://repo.example.com/downloads/"
+    },
+    {
+      "name": "acme/path-lib",
+      "version": "1.0.0",
+      "dist": { "type": "path", "url": "../path-lib" }
+    },
+    {
+      "name": "monolog/monolog",
+      "version": "3.5.0",
+      "dist": { "type": "zip", "url": "https://api.github.com/repos/Seldaek/monolog/zipball/abc" },
+      "notification-url": "https://packagist.org/downloads/"
+    },
+    {
+      "name": "symfony/console",
+      "version": "v6.4.1",
+      "notification-url": "https://packagist.org/downloads/"
+    }
+  ],
+  "packages-dev": [
+    {
+      "name": "phpunit/phpunit",
+      "version": "10.5.0",
+      "notification-url": "https://packagist.org/downloads/"
+    }
+  ]
+}

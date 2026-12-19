@@ -1,0 +1,82 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+  .:
+    dependencies:
+      express:
+        specifier: ^4.18.0
+        version: 4.18.2
+      private-git:
+        specifier: https://codeload.github.com/acme/private-git/tar.gz/abc
+        version: https://codeload.github.com/acme/private-git/tar.gz/abc
+      react:
+        specifier: ^18.2.0
+        version: 18.2.0
+      react-dom:
+        specifier: ^18.2.0
+        version: 18.2.0(react@18.2.0)
+      ui-lib:
+        specifier: link:../ui-lib
+        version: link:../ui-lib
+    devDependencies:
+      vitest:
+        specifier: ^1.0.0
+        version: 1.0.0
+
+packages:
+  body-parser@1.20.1:
+    resolution: {integrity: sha512-AAAA}
+    engines: {node: '>= 0.8'}
+
+  express@4.18.2:
+    resolution: {integrity: sha512-BBBB}
+
+  loose-envify@1.4.0:
+    resolution: {integrity: sha512-CCCC}
+    hasBin: true
+
+  private-git@https://codeload.github.com/acme/private-git/tar.gz/abc:
+    resolution: {tarball: https://codeload.github.com/acme/private-git/tar.gz/abc}
+    version: 1.0.0
+
+  react-dom@18.2.0:
+    resolution: {integrity: sha512-DDDD}
+    peerDependencies:
+      react: ^18.2.0
+
+  react@18.2.0:
+    resolution: {integrity: sha512-EEEE}
+
+  tinypool@0.8.0:
+    resolution: {integrity: sha512-FFFF}
+
+  vitest@1.0.0:
+    resolution: {integrity: sha512-GGGG}
+
+snapshots:
+  body-parser@1.20.1: {}
+
+  express@4.18.2:
+    dependencies:
+      body-parser: 1.20.1
+
+  loose-envify@1.4.0: {}
+
+  private-git@https://codeload.github.com/acme/private-git/tar.gz/abc: {}
+
+  react-dom@18.2.0(react@18.2.0):
+    dependencies:
+      loose-envify: 1.4.0
+      react: 18.2.0
+
+  react@18.2.0: {}
+
+  tinypool@0.8.0: {}
+
+  vitest@1.0.0:
+    dependencies:
+      tinypool: 0.8.0

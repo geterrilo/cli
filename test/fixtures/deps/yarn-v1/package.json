@@ -1,0 +1,11 @@
+{
+  "name": "demo",
+  "version": "1.0.0",
+  "dependencies": {
+    "@babel/core": "^7.0.0",
+    "lodash": "^4.17.0"
+  },
+  "devDependencies": {
+    "jest": "^29.0.0"
+  }
+}

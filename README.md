@@ -7,7 +7,7 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `scrub`, `auth login`, `auth logout`, `deploy check`. Spotting the risk of a pull request and reproducing an error are in development.
+> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `scrub`, `auth login`, `auth logout`, `deploy check`, `deps upload`. Spotting the risk of a pull request and reproducing an error are in development.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -305,6 +305,26 @@ jobs:
         if: ${{ failure() && steps.check.outputs.code == '4' }}
         run: echo "::error::deploy check gave no verdict, check Errilo and the release by hand"
 ```
+
+### `deps upload`
+
+Send the production dependencies of a release to Errilo, read from the lock files of a directory, so that Errilo can warn you when a vulnerability affects what runs in production. The `modules` field of the SDKs misses front-end code and bundled Node apps; the lock files give the exact list. The organization and the project come from the configuration; the token needs the `project:releases` scope.
+
+```sh
+errilo-cli deps upload --release "$GITHUB_SHA"
+errilo-cli deps upload --dir apps/api --dry-run
+```
+
+| Option                | Description                                                                                         |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `--release <version>` | Release of the list. Default: `SENTRY_RELEASE`, else the current git commit (as Sentry CLI v4 does) |
+| `--dir <path>`        | Directory that holds the lock files. Default: the current directory                                 |
+| `--include-private`   | Also send the packages of a private registry or of a git repository (never sent otherwise)          |
+| `-n`, `--dry-run`     | Print the release, the files read and the packages that would be sent, without any request or token |
+
+Read at the root of the directory only: `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock` (npm), `composer.lock` (Packagist), `poetry.lock`, `uv.lock` (PyPI) and `Cargo.lock` (crates.io), plus `package.json`, `Cargo.toml` and the registry settings (`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `bunfig.toml`, `npm_config_registry`...) when they are needed to tell production from development and public from private. A link is never followed and no file outside the directory is read. The command only talks to Errilo: no registry is queried.
+
+Left out: development dependencies, local code (paths, links, workspace members), and the packages of a private registry or a git repository unless `--include-private`. A public package is one a lock file proves comes from the public registry of its ecosystem. pnpm, Yarn 2+ and Bun do not note the registry of every package: those are public unless the directory configures a private default registry (or a private one for the scope of the package), and the settings are read for their registry keys only, never shown (they may hold tokens). A registry set outside the directory (`~/.npmrc`) is not seen: check with `--dry-run` in CI. With no lock file the command fails and sends nothing; with lock files but no production package (a Yarn or npm monorepo whose root manifest has no dependencies, since workspaces are not followed) it sends nothing, warns, and exits `0`: an empty list would wipe the inventory of the release.
 
 ## Development
 
