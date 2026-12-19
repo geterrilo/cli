@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/geterrilo/cli/compare/v1.3.2...v1.4.0) (2026-12-19)
+
+
+### Features
+
+* **deps:** add deps upload to send the production dependencies of a release ([6f3ade0](https://github.com/geterrilo/cli/commit/6f3ade032f2ef9b673bfd6f4dbfc161ce4a643cd)), closes [#48](https://github.com/geterrilo/cli/issues/48)
+
 ## [1.3.2](https://github.com/geterrilo/cli/compare/v1.3.1...v1.3.2) (2026-12-13)
 
 
