@@ -313,6 +313,20 @@ describe('deps upload: the format of each lock file', () => {
     })
   }
 
+  test('pnpm 11: only the project document of a multi-document lock file is read', async () => {
+    // The first document pins pnpm itself (packageManagerDependencies): never the project's.
+    const result = await upload(['--dir', join(FIXTURES, 'pnpm-documents'), '--release', '1.0.0'])
+    expect(result.code).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(lines(sent())).toEqual([
+      'npm @adonisjs/assembler 8.6.2',
+      'npm @adonisjs/core 7.7.2',
+      'npm pino-pretty 13.2.0',
+      'npm typescript 6.0.3',
+      'npm zod 4.6.7',
+    ])
+  })
+
   test('the local code is never sent, even with --include-private', async () => {
     for (const fixture of ['bun', 'poetry', 'cargo', 'yarn-berry', 'pnpm']) {
       errilo.requests.length = 0

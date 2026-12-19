@@ -32,12 +32,42 @@ function originOf(entry: unknown): Origin {
   return 'unrecorded'
 }
 
+/** Fields of an importer that list the project's own dependencies (not pnpm's). */
+const PROJECT_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies']
+
 /**
- * `pnpm-lock.yaml`. Version 6 marks development packages (`dev: true`); version 9 does
- * not, so the production packages are the ones reachable from the `dependencies` and
- * `optionalDependencies` of the importers, through `snapshots`.
+ * `pnpm-lock.yaml`. pnpm 11 and later can write two YAML documents: a first one that pins
+ * pnpm itself (`packageManagerDependencies`, `configDependencies`), then the project's. Only
+ * the project's documents are read: the packages of pnpm are never the project's.
  */
 export function readPnpmLock(data: unknown): ParsedLock {
+  const documents = Array.isArray(data) ? data.filter(isProjectDocument) : [data]
+  const lock = emptyLock()
+  for (const document of documents) {
+    const read = readPnpmDocument(document)
+    for (const candidate of read.candidates) lock.candidates.push(candidate)
+    lock.dev += read.dev
+    lock.invalid += read.invalid
+    lock.warnings.push(...read.warnings)
+  }
+  return lock
+}
+
+/** Whether a document of a multi-document `pnpm-lock.yaml` is the project's. */
+function isProjectDocument(document: unknown): boolean {
+  const importers = objectAt(document, 'importers')
+  if (!importers) return isObject(document)
+  return Object.values(importers).some((importer) =>
+    PROJECT_FIELDS.some((field) => objectAt(importer, field) !== undefined),
+  )
+}
+
+/**
+ * One document of `pnpm-lock.yaml`. Version 6 marks development packages (`dev: true`);
+ * version 9 does not, so the production packages are the ones reachable from the
+ * `dependencies` and `optionalDependencies` of the importers, through `snapshots`.
+ */
+function readPnpmDocument(data: unknown): ParsedLock {
   const lock = emptyLock()
   const packages = objectAt(data, 'packages') ?? {}
   const snapshots = objectAt(data, 'snapshots')

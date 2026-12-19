@@ -1,0 +1,95 @@
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.18.0
+        version: 12.18.0
+
+packages:
+
+  '@pnpm/exe@12.18.0':
+    resolution: {integrity: sha512-EEEE}
+    hasBin: true
+
+  pnpm@12.18.0:
+    resolution: {integrity: sha512-FFFF}
+    hasBin: true
+
+snapshots:
+
+  '@pnpm/exe@12.18.0': {}
+
+  pnpm@12.18.0:
+    dependencies:
+      '@pnpm/exe': 12.18.0
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  apps/api:
+    dependencies:
+      '@adonisjs/core':
+        specifier: 7.7.2
+        version: 7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(pino-pretty@13.2.0)
+      '@acme/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+
+  packages/shared:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+packages:
+
+  '@adonisjs/assembler@8.6.2':
+    resolution: {integrity: sha512-AAAA}
+
+  '@adonisjs/core@7.7.2':
+    resolution: {integrity: sha512-BBBB}
+
+  pino-pretty@13.2.0:
+    resolution: {integrity: sha512-CCCC}
+
+  typescript@6.0.3:
+    resolution: {integrity: sha512-DDDD}
+    hasBin: true
+
+  zod@4.6.7:
+    resolution: {integrity: sha512-GGGG}
+
+snapshots:
+
+  '@adonisjs/assembler@8.6.2(typescript@6.0.3)':
+    dependencies:
+      typescript: 6.0.3
+
+  '@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(pino-pretty@13.2.0)':
+    dependencies:
+      '@adonisjs/assembler': 8.6.2(typescript@6.0.3)
+    optionalDependencies:
+      pino-pretty: 13.2.0
+
+  pino-pretty@13.2.0: {}
+
+  typescript@6.0.3: {}
+
+  zod@4.6.7: {}
