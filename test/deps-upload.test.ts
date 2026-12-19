@@ -77,7 +77,7 @@ describe('deps upload: npm and Composer', () => {
     expect(result).toEqual({
       code: 0,
       stdout:
-        'Sent 6 packages (npm 4, packagist 2) for release 1.0.0: Errilo stored 6 packages, release created.\n' +
+        "Sent 6 packages (npm 4, packagist 2) for release 1.0.0: Errilo stored 6 packages, release created, no runtime declared (Errilo's previous one is removed).\n" +
         'Left out: 2 development, 3 private (--include-private sends them), 2 local, 1 invalid\n',
       stderr: 'WARN 1 entry without a usable name or version left out\n',
     })
@@ -215,6 +215,7 @@ describe('deps upload --dry-run', () => {
         'Packages: 6 (npm 4, packagist 2)',
         ...NPM_COMPOSER.map((line) => `  ${line}`),
         'Left out: 2 development, 3 private (--include-private sends them), 2 local, 1 invalid',
+        'Runtime: none',
         'Dry run: nothing was sent.',
       ].join('\n')}\n`,
       stderr: 'WARN 1 entry without a usable name or version left out\n',

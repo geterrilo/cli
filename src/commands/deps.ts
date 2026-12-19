@@ -6,6 +6,14 @@ import {
   type ReleasePackage,
 } from '../deps/collect.ts'
 import { DirectoryReader } from '../deps/files.ts'
+import {
+  detectNodeRuntime,
+  type RuntimeChoice,
+  runtimeDryRunLines,
+  runtimeFromOptions,
+  runtimeSummary,
+  skippedLines,
+} from '../deps/runtime.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { GitRepository } from '../git.ts'
@@ -29,6 +37,12 @@ Manifests and settings read to tell production from development and public from 
   package.json, Cargo.toml (and the members of its workspace), .npmrc, .yarnrc, .yarnrc.yml,
   bunfig.toml, and the environment (npm_config_registry...). Their content is never shown.
 
+Runtime: the Node.js version the release runs on is sent too, when the directory declares an
+exact one (x.y.z, a leading v allowed), read at the root in this order, the first one wins:
+  .nvmrc, .node-version, package.json engines.node, then the last FROM of Dockerfile (only
+  the last one counts: the final stage is what runs in production; node:26.15.0-alpine). A range (>=26, ^26.1.0), an alias (lts/*) or a tag (node:26) is never
+  sent: --dry-run says why. An upload with no runtime removes the one Errilo had declared for the release.
+
 Left out: development dependencies, local code (paths, links, workspace members) and
 packages from a private registry or a git repository, unless --include-private. A lock file
 that does not note the registry of a package (pnpm, Yarn 2+, Bun) is completed with the
@@ -40,6 +54,8 @@ Options:
                        commit HEAD of the git checkout)
   --dir <path>         Directory holding the lock files (default: the current directory)
   --include-private    Also send the packages of a private registry or a git repository
+  --runtime <version>  Node.js version of the release (an exact x.y.z), instead of the files
+  --no-runtime         Send no runtime, whatever the files declare
   -n, --dry-run        Print what would be sent, without any request (no token needed)`
 
 export const depsCommand: Command = {
@@ -126,15 +142,22 @@ function isUploadAnswer(answer: unknown): answer is { packages: number; releaseC
   )
 }
 
-function dryRun(inventory: Inventory, release: string, context: CommandContext): number {
+function dryRun(
+  inventory: Inventory,
+  filesRead: readonly string[],
+  release: string,
+  runtimeChoice: RuntimeChoice,
+  context: CommandContext,
+): number {
   const byEcosystem = countsByEcosystem(inventory.packages)
   const left = leftOut(inventory.left)
   const lines = [
     `Release: ${release}`,
-    `Files read: ${inventory.filesRead.join(', ')}`,
+    `Files read: ${filesRead.join(', ')}`,
     `Packages: ${inventory.packages.length}${byEcosystem === '' ? '' : ` (${byEcosystem})`}`,
     ...inventory.packages.map((entry) => `  ${entry.ecosystem} ${entry.name} ${entry.version}`),
     ...(left ? [left] : []),
+    ...runtimeDryRunLines(runtimeChoice),
     'Dry run: nothing was sent.',
   ]
   context.io.stdout(`${lines.join('\n')}\n`)
@@ -145,6 +168,7 @@ async function send(
   inventory: Inventory,
   release: string,
   shownRelease: string,
+  runtimeChoice: RuntimeChoice,
   context: CommandContext,
 ): Promise<number> {
   const config = context.config()
@@ -154,7 +178,13 @@ async function send(
   if (!project) throw new CliError('missing project: set SENTRY_PROJECT or --project')
   const client = new ErriloClient(config, context.logger, 'project:releases')
   const path = `api/v1/organizations/${encodeURIComponent(org)}/projects/${encodeURIComponent(project)}/releases/${encodeURIComponent(release)}/packages`
-  const answer = await client.json<unknown>('PUT', path, { packages: inventory.packages })
+  const answer = await client.json<unknown>('PUT', path, {
+    packages: inventory.packages,
+    // Without a runtime the key is omitted: Errilo then clears the declared one.
+    ...(runtimeChoice.runtime
+      ? { runtime: { name: 'node', version: runtimeChoice.runtime.version } }
+      : {}),
+  })
   if (!isUploadAnswer(answer)) {
     throw new CliError('Errilo answered something errilo-cli does not understand')
   }
@@ -162,8 +192,9 @@ async function send(
   const details = byEcosystem === '' ? '' : ` (${byEcosystem})`
   const left = leftOut(inventory.left)
   const lines = [
-    `Sent ${plural(inventory.packages.length, 'package')}${details} for release ${shownRelease}: Errilo stored ${plural(answer.packages, 'package')}${answer.releaseCreated ? ', release created' : ''}.`,
+    `Sent ${plural(inventory.packages.length, 'package')}${details} for release ${shownRelease}: Errilo stored ${plural(answer.packages, 'package')}${answer.releaseCreated ? ', release created' : ''}${runtimeSummary(runtimeChoice)}.`,
     ...(left ? [left] : []),
+    ...skippedLines(runtimeChoice),
   ]
   context.io.stdout(`${lines.join('\n')}\n`)
   return ExitCode.Success
@@ -174,6 +205,8 @@ async function upload(args: readonly string[], context: CommandContext): Promise
     release: { type: 'string' },
     dir: { type: 'string' },
     'include-private': { type: 'boolean' },
+    runtime: { type: 'string' },
+    'no-runtime': { type: 'boolean' },
     'dry-run': { type: 'boolean', short: 'n' },
   })
   if (positionals.length > 0) {
@@ -183,11 +216,18 @@ async function upload(args: readonly string[], context: CommandContext): Promise
   }
   const release = resolveRelease(values.release, context)
   const reader = new DirectoryReader(values.dir ?? '.', context.cwd)
+  // The options are validated first; the files of the runtime are read after the lock files.
+  const fixedRuntime = runtimeFromOptions(values)
   const inventory = collectDependencies(reader, {
     includePrivate: values['include-private'] === true,
     env: context.env,
   })
-  for (const warning of inventory.warnings) context.logger.warn(oneLine(warning, { max: 300 }))
+  const warningsOfInventory = reader.warnings.length
+  const runtimeChoice = fixedRuntime ?? detectNodeRuntime(reader)
+  // The runtime files go through the same reader: their warnings and their names join the others.
+  const warnings = [...inventory.warnings, ...reader.warnings.slice(warningsOfInventory)]
+  const filesRead = [...new Set(reader.filesRead)]
+  for (const warning of warnings) context.logger.warn(oneLine(warning, { max: 300 }))
   const empty = inventory.packages.length === 0
   if (empty) {
     // An empty list would replace the release's inventory with nothing: it is never sent.
@@ -197,9 +237,12 @@ async function upload(args: readonly string[], context: CommandContext): Promise
         ? `no public production dependency found in ${files}; private packages are left out unless --include-private`
         : `no production dependency found in ${files}; Yarn and npm workspaces are not followed`,
     )
+    if (runtimeChoice.runtime) {
+      context.logger.warn('a runtime was found, but it is never sent without packages')
+    }
   }
   const shownRelease = oneLine(release, { max: 200 })
-  if (values['dry-run']) return dryRun(inventory, shownRelease, context)
+  if (values['dry-run']) return dryRun(inventory, filesRead, shownRelease, runtimeChoice, context)
   if (empty) {
     const left = leftOut(inventory.left)
     context.io.stdout(
@@ -207,5 +250,5 @@ async function upload(args: readonly string[], context: CommandContext): Promise
     )
     return ExitCode.Success
   }
-  return await send(inventory, release, shownRelease, context)
+  return await send(inventory, release, shownRelease, runtimeChoice, context)
 }
