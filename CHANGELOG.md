@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/geterrilo/cli/compare/v1.5.0...v1.6.0) (2026-12-20)
+
+
+### Features
+
+* **deps:** add --workspace for pnpm monorepos and skip optional peers ([1b2c4b4](https://github.com/geterrilo/cli/commit/1b2c4b4a51391d6f97c71f9b5a8b03495a7a6ccf)), closes [#56](https://github.com/geterrilo/cli/issues/56)
+
 ## [1.5.0](https://github.com/geterrilo/cli/compare/v1.4.1...v1.5.0) (2026-12-19)
 
 
