@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/geterrilo/cli/compare/v1.6.0...v1.7.0) (2026-12-20)
+
+
+### Features
+
+* **deps:** send the provenance of each npm package in deps upload ([6c8c669](https://github.com/geterrilo/cli/commit/6c8c669cf3e37c29ddde46fe2c8cd5d4ad0a6d07)), closes [#58](https://github.com/geterrilo/cli/issues/58)
+
 ## [1.6.0](https://github.com/geterrilo/cli/compare/v1.5.0...v1.6.0) (2026-12-20)
 
 
