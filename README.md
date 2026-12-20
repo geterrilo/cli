@@ -1,11 +1,11 @@
 # errilo-cli
 
-The command line tool of [Errilo](https://errilo.com), the error tracker compatible with Sentry SDKs, hosted in France.
+The command line tool of [Errilo](https://errilo.com), the error tracker compatible with Sentry SDKs that also flags the known vulnerabilities of what runs in production, hosted in France.
 
 `errilo-cli` has two jobs:
 
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
-2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
+2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, send the production dependencies of a release so Errilo can warn you about known vulnerabilities, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
 > **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `scrub`, `auth login`, `auth logout`, `deploy check`, `deps upload`. Spotting the risk of a pull request and reproducing an error are in development.
 
