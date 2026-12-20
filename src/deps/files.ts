@@ -54,12 +54,28 @@ export class DirectoryReader {
 
   /** Reads a file as text. A link or anything but a regular file is never read: a warning. */
   read(relative: string): ReadResult {
+    const found = this.#locate(relative)
+    if (found.kind === 'missing') return { kind: 'missing' }
+    if (found.kind !== 'file') return this.#unsafe(relative)
+    return this.#readFile(found.path, relative)
+  }
+
+  /**
+   * What a path is, without reading it: `other` when any part of it is a link, or when it is
+   * neither a regular file nor a directory.
+   */
+  kind(relative: string): 'missing' | 'file' | 'directory' | 'other' {
+    return this.#locate(relative).kind
+  }
+
+  #locate(
+    relative: string,
+  ): { kind: 'missing' | 'other' } | { kind: 'file' | 'directory'; path: string } {
     const parts = relative.split('/')
     assertPlain(parts, relative)
     let current = this.root
     for (const [index, part] of parts.entries()) {
       current = join(current, part)
-      const last = index === parts.length - 1
       let stat: ReturnType<typeof lstatSync>
       try {
         stat = lstatSync(current)
@@ -70,10 +86,15 @@ export class DirectoryReader {
           `cannot read ${oneLine(relative, { max: 200 })}: ${(error as NodeJS.ErrnoException).code ?? 'error'}`,
         )
       }
-      const plain = last ? stat.isFile() : stat.isDirectory()
-      if (stat.isSymbolicLink() || !plain) return this.#unsafe(relative)
+      if (stat.isSymbolicLink()) return { kind: 'other' }
+      if (index < parts.length - 1) {
+        if (!stat.isDirectory()) return { kind: 'other' }
+        continue
+      }
+      if (stat.isFile()) return { kind: 'file', path: current }
+      if (stat.isDirectory()) return { kind: 'directory', path: current }
     }
-    return this.#readFile(current, relative)
+    return { kind: 'other' }
   }
 
   /** Names of the real directories inside a real directory (links are left out). */

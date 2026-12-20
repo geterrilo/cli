@@ -43,6 +43,14 @@ exact one (x.y.z, a leading v allowed), read at the root in this order, the firs
   the last one counts: the final stage is what runs in production; node:26.15.0-alpine). A range (>=26, ^26.1.0), an alias (lts/*) or a tag (node:26) is never
   sent: --dry-run says why. An upload with no runtime removes the one Errilo had declared for the release.
 
+pnpm workspaces: --workspace <path> reads the pnpm-lock.yaml at the root of the directory and
+lists only what the importer <path> (as written under importers, apps/api) reaches in
+production, with the production dependencies of the workspace members it uses (link:); the
+members themselves are local code, never sent. No other lock file is read. An unknown
+importer fails and names the known ones. The runtime is read in <path> first, then at the
+root. A package that a production package only declares as an optional peer is never
+followed: it is production only when a production path reaches it on its own.
+
 Left out: development dependencies, local code (paths, links, workspace members) and
 packages from a private registry or a git repository, unless --include-private. A lock file
 that does not note the registry of a package (pnpm, Yarn 2+, Bun) is completed with the
@@ -53,6 +61,7 @@ Options:
   --release <version>  Release to send the list for (default: SENTRY_RELEASE, else the
                        commit HEAD of the git checkout)
   --dir <path>         Directory holding the lock files (default: the current directory)
+  --workspace <path>   Importer of pnpm-lock.yaml to list, relative to --dir (apps/api)
   --include-private    Also send the packages of a private registry or a git repository
   --runtime <version>  Node.js version of the release (an exact x.y.z), instead of the files
   --no-runtime         Send no runtime, whatever the files declare
@@ -125,11 +134,61 @@ function countsByEcosystem(packages: readonly ReleasePackage[]): string {
 function leftOut(left: LeftOut): string | undefined {
   const parts = [
     left.development > 0 ? `${left.development} development` : undefined,
+    left.otherWorkspaces > 0 ? `${left.otherWorkspaces} of other workspaces only` : undefined,
     left.private > 0 ? `${left.private} private (--include-private sends them)` : undefined,
     left.local > 0 ? `${left.local} local` : undefined,
     left.invalid > 0 ? `${left.invalid} invalid` : undefined,
   ].filter((part) => part !== undefined)
   return parts.length > 0 ? `Left out: ${parts.join(', ')}` : undefined
+}
+
+/** Workspace members listed by `--dry-run`, at most. */
+const MAX_MEMBERS_SHOWN = 20
+
+/** `Workspace: apps/api (members followed: packages/shared)`; member names come from the lock file. */
+function workspaceLine(workspace: NonNullable<Inventory['workspace']>): string {
+  const { name, members } = workspace
+  if (members.length === 0) return `Workspace: ${name}`
+  const shown = members.slice(0, MAX_MEMBERS_SHOWN).map((member) => oneLine(member, { max: 100 }))
+  const more =
+    members.length > MAX_MEMBERS_SHOWN ? `, and ${members.length - MAX_MEMBERS_SHOWN} more` : ''
+  return `Workspace: ${name} (members followed: ${shown.join(', ')}${more})`
+}
+
+/**
+ * `--workspace`: an importer of `pnpm-lock.yaml`, a plain path inside `--dir` (`apps/api`). A
+ * leading `./` and a trailing `/` are dropped; `..`, an absolute path, a backslash, a drive or a
+ * control character is refused before anything is read.
+ */
+function parseWorkspace(given: string | undefined): string | undefined {
+  if (given === undefined) return undefined
+  if (given.trim() === '') throw new UsageError('invalid --workspace: it is empty')
+  let value = given
+  while (value.startsWith('./')) value = value.slice(2)
+  while (value.length > 1 && value.endsWith('/')) value = value.slice(0, -1)
+  if (value === '') value = '.'
+  const parts = value.split('/')
+  const plain =
+    value === '.' ||
+    (oneLine(value) === value &&
+      parts.every((part) => part !== '' && part !== '.' && part !== '..' && !/[\\:]/.test(part)))
+  if (!plain) {
+    throw new UsageError(
+      `invalid --workspace '${oneLine(given, { max: 200 })}': expected a path inside --dir as written under importers in pnpm-lock.yaml (apps/api), never '..', an absolute path or a backslash`,
+    )
+  }
+  return value
+}
+
+/** The workspace directory, when it is there, must be a real directory: a link is never followed. */
+function assertWorkspaceFolder(reader: DirectoryReader, workspace: string): void {
+  if (workspace === '.') return
+  const kind = reader.kind(workspace)
+  if (kind === 'other' || kind === 'file') {
+    throw new CliError(
+      `--workspace ${workspace} is a symbolic link or not a directory (links are never followed); nothing sent`,
+    )
+  }
 }
 
 /** What Errilo answers to the upload: the number of packages stored and whether it made the release. */
@@ -153,6 +212,7 @@ function dryRun(
   const left = leftOut(inventory.left)
   const lines = [
     `Release: ${release}`,
+    ...(inventory.workspace ? [workspaceLine(inventory.workspace)] : []),
     `Files read: ${filesRead.join(', ')}`,
     `Packages: ${inventory.packages.length}${byEcosystem === '' ? '' : ` (${byEcosystem})`}`,
     ...inventory.packages.map((entry) => `  ${entry.ecosystem} ${entry.name} ${entry.version}`),
@@ -192,7 +252,7 @@ async function send(
   const details = byEcosystem === '' ? '' : ` (${byEcosystem})`
   const left = leftOut(inventory.left)
   const lines = [
-    `Sent ${plural(inventory.packages.length, 'package')}${details} for release ${shownRelease}: Errilo stored ${plural(answer.packages, 'package')}${answer.releaseCreated ? ', release created' : ''}${runtimeSummary(runtimeChoice)}.`,
+    `Sent ${plural(inventory.packages.length, 'package')}${details} for release ${shownRelease}${inventory.workspace ? `, workspace ${inventory.workspace.name}` : ''}: Errilo stored ${plural(answer.packages, 'package')}${answer.releaseCreated ? ', release created' : ''}${runtimeSummary(runtimeChoice)}.`,
     ...(left ? [left] : []),
     ...skippedLines(runtimeChoice),
   ]
@@ -204,6 +264,7 @@ async function upload(args: readonly string[], context: CommandContext): Promise
   const { values, positionals } = parseCommandArgs('deps upload', args, {
     release: { type: 'string' },
     dir: { type: 'string' },
+    workspace: { type: 'string' },
     'include-private': { type: 'boolean' },
     runtime: { type: 'string' },
     'no-runtime': { type: 'boolean' },
@@ -214,16 +275,21 @@ async function upload(args: readonly string[], context: CommandContext): Promise
       `deps upload takes no argument (got '${oneLine(positionals[0] as string, { max: 80 })}'): use --dir to choose the directory`,
     )
   }
+  const workspace = parseWorkspace(values.workspace)
   const release = resolveRelease(values.release, context)
   const reader = new DirectoryReader(values.dir ?? '.', context.cwd)
   // The options are validated first; the files of the runtime are read after the lock files.
   const fixedRuntime = runtimeFromOptions(values)
+  if (workspace !== undefined) assertWorkspaceFolder(reader, workspace)
   const inventory = collectDependencies(reader, {
     includePrivate: values['include-private'] === true,
     env: context.env,
+    workspace,
   })
   const warningsOfInventory = reader.warnings.length
-  const runtimeChoice = fixedRuntime ?? detectNodeRuntime(reader)
+  // A workspace declares its own runtime, else the root of the monorepo does (`.nvmrc`).
+  const runtimeFolders = workspace === undefined || workspace === '.' ? [''] : [workspace, '']
+  const runtimeChoice = fixedRuntime ?? detectNodeRuntime(reader, runtimeFolders)
   // The runtime files go through the same reader: their warnings and their names join the others.
   const warnings = [...inventory.warnings, ...reader.warnings.slice(warningsOfInventory)]
   const filesRead = [...new Set(reader.filesRead)]
@@ -232,11 +298,14 @@ async function upload(args: readonly string[], context: CommandContext): Promise
   if (empty) {
     // An empty list would replace the release's inventory with nothing: it is never sent.
     const files = inventory.lockFiles.join(', ')
-    context.logger.warn(
-      inventory.left.private > 0
-        ? `no public production dependency found in ${files}; private packages are left out unless --include-private`
-        : `no production dependency found in ${files}; Yarn and npm workspaces are not followed`,
-    )
+    const where = workspace === undefined ? files : `${files} for workspace ${workspace}`
+    let warning = `no production dependency found in ${where}`
+    if (inventory.left.private > 0) {
+      warning = `no public production dependency found in ${where}; private packages are left out unless --include-private`
+    } else if (workspace === undefined) {
+      warning += '; Yarn and npm workspaces are not followed'
+    }
+    context.logger.warn(warning)
     if (runtimeChoice.runtime) {
       context.logger.warn('a runtime was found, but it is never sent without packages')
     }

@@ -5,7 +5,7 @@ import { readCargoLock } from './cargo-lock.ts'
 import { readComposerLock } from './composer-lock.ts'
 import type { DirectoryReader } from './files.ts'
 import { readNpmLock } from './npm-lock.ts'
-import { readPnpmLock } from './pnpm-lock.ts'
+import { readPnpmLock, readPnpmWorkspace } from './pnpm-lock.ts'
 import { readPoetryLock } from './poetry-lock.ts'
 import { loadNpmRegistrySettings, parseOrFail } from './registries.ts'
 import type { Candidate, Ecosystem, ParsedLock } from './types.ts'
@@ -29,6 +29,8 @@ export interface ReleasePackage {
 /** What was read but not sent, by reason. */
 export interface LeftOut {
   development: number
+  /** With `--workspace`: production packages of the other importers only. */
+  otherWorkspaces: number
   private: number
   local: number
   invalid: number
@@ -43,11 +45,15 @@ export interface Inventory {
   packages: ReleasePackage[]
   left: LeftOut
   warnings: string[]
+  /** With `--workspace`: the importer, and the members (`link:`) whose dependencies were read too. */
+  workspace?: { name: string; members: string[] }
 }
 
 export interface CollectOptions {
   includePrivate: boolean
   env: Env
+  /** An importer of `pnpm-lock.yaml` (`apps/api`): only its production packages are listed. */
+  workspace?: string | undefined
 }
 
 type Format = 'json' | 'jsonc' | 'toml' | 'yaml' | 'text'
@@ -58,10 +64,13 @@ interface LockFile {
   read(data: unknown, reader: DirectoryReader): ParsedLock
 }
 
+/** The only lock file `--workspace` reads: the one of a pnpm workspace, at its root. */
+const PNPM_LOCK = 'pnpm-lock.yaml'
+
 /** The lock files looked for at the root of the directory, in the order they are read. */
 const LOCK_FILES: readonly LockFile[] = [
   { file: 'package-lock.json', format: 'json', read: readNpmLock },
-  { file: 'pnpm-lock.yaml', format: 'yaml', read: readPnpmLock },
+  { file: PNPM_LOCK, format: 'yaml', read: readPnpmLock },
   {
     file: 'yarn.lock',
     format: 'text',
@@ -117,15 +126,31 @@ function isValid(candidate: Candidate): boolean {
 export function collectDependencies(reader: DirectoryReader, options: CollectOptions): Inventory {
   const lockFiles: string[] = []
   const candidates: Candidate[] = []
-  const left: LeftOut = { development: 0, private: 0, local: 0, invalid: 0 }
+  const left: LeftOut = { development: 0, otherWorkspaces: 0, private: 0, local: 0, invalid: 0 }
   const warnings: string[] = []
+  const { workspace } = options
+  let members: string[] = []
+  /** Lock files that `--workspace` leaves unread. */
+  const notRead: string[] = []
 
   for (const lockFile of LOCK_FILES) {
+    if (workspace !== undefined && lockFile.file !== PNPM_LOCK) {
+      if (reader.kind(lockFile.file) !== 'missing') notRead.push(lockFile.file)
+      continue
+    }
     const result = reader.read(lockFile.file)
     if (result.kind !== 'ok') continue
     lockFiles.push(lockFile.file)
     const data = parse(lockFile.file, lockFile.format, result.text)
-    const parsed = lockFile.read(data, reader)
+    let parsed: ParsedLock
+    if (workspace === undefined) {
+      parsed = lockFile.read(data, reader)
+    } else {
+      const read = readPnpmWorkspace(data, workspace)
+      parsed = read.lock
+      members = read.members
+      left.otherWorkspaces += read.otherWorkspaces
+    }
     candidates.push(...parsed.candidates)
     left.development += parsed.dev
     left.invalid += parsed.invalid
@@ -133,8 +158,13 @@ export function collectDependencies(reader: DirectoryReader, options: CollectOpt
   }
   if (lockFiles.length === 0) {
     throw new CliError(
-      `no lock file found in the directory (looked for ${LOCK_FILES.map((lock) => lock.file).join(', ')}); nothing sent`,
+      workspace === undefined
+        ? `no lock file found in the directory (looked for ${LOCK_FILES.map((lock) => lock.file).join(', ')}); nothing sent`
+        : `--workspace reads the ${PNPM_LOCK} at the root of the directory, and there is none (a link is never followed); nothing sent`,
     )
+  }
+  if (notRead.length > 0) {
+    warnings.push(`--workspace reads ${PNPM_LOCK} only: ${notRead.join(', ')} not read`)
   }
 
   // Packages whose registry the lock file does not note: the registry settings decide.
@@ -187,7 +217,14 @@ export function collectDependencies(reader: DirectoryReader, options: CollectOpt
       compare(a.ecosystem, b.ecosystem) || compare(a.name, b.name) || compare(a.version, b.version),
   )
   warnings.push(...reader.warnings)
-  return { lockFiles, filesRead: [...reader.filesRead], packages, left, warnings }
+  return {
+    lockFiles,
+    filesRead: [...reader.filesRead],
+    packages,
+    left,
+    warnings,
+    ...(workspace === undefined ? {} : { workspace: { name: workspace, members } }),
+  }
 }
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)

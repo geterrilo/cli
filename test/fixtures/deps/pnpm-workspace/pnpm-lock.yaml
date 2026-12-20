@@ -1,0 +1,191 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  apps/api:
+    dependencies:
+      '@acme/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@adonisjs/core':
+        specifier: 7.7.2
+        version: 7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(youch@4.1.1)
+      outside-lib:
+        specifier: link:../../../outside-lib
+        version: link:../../../outside-lib
+      pg:
+        specifier: 8.16.0
+        version: 8.16.0
+    devDependencies:
+      '@adonisjs/assembler':
+        specifier: 8.6.2
+        version: 8.6.2(typescript@6.0.3)
+      youch:
+        specifier: 4.1.1
+        version: 4.1.1
+
+  apps/tools:
+    devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  apps/web:
+    dependencies:
+      '@acme/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      react:
+        specifier: 19.2.0
+        version: 19.2.0
+      react-dom:
+        specifier: 19.2.0
+        version: 19.2.0(react@19.2.0)
+    devDependencies:
+      vite:
+        specifier: 8.0.0
+        version: 8.0.0
+
+  packages/config:
+    dependencies:
+      dotenv:
+        specifier: 17.2.0
+        version: 17.2.0
+
+  packages/shared:
+    dependencies:
+      '@acme/config':
+        specifier: workspace:*
+        version: link:../config
+      drizzle-orm:
+        specifier: 0.45.0
+        version: 0.45.0(pg@8.16.0)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      pg:
+        specifier: 8.16.0
+        version: 8.16.0
+      vitest:
+        specifier: 4.0.0
+        version: 4.0.0
+
+packages:
+
+  '@adonisjs/assembler@8.6.2':
+    resolution: {integrity: sha512-AAAA}
+    peerDependencies:
+      typescript: ^6.0.0
+
+  '@adonisjs/core@7.7.2':
+    resolution: {integrity: sha512-BBBB}
+    peerDependencies:
+      '@adonisjs/assembler': ^8.6.0
+      youch: ^4.1.0
+    peerDependenciesMeta:
+      '@adonisjs/assembler':
+        optional: true
+
+  dotenv@17.2.0:
+    resolution: {integrity: sha512-CCCC}
+
+  drizzle-orm@0.45.0:
+    resolution: {integrity: sha512-DDDD}
+    peerDependencies:
+      pg: '>=8'
+    peerDependenciesMeta:
+      pg:
+        optional: true
+
+  loose-envify@1.4.0:
+    resolution: {integrity: sha512-EEEE}
+
+  pg-types@4.0.2:
+    resolution: {integrity: sha512-FFFF}
+
+  pg@8.16.0:
+    resolution: {integrity: sha512-GGGG}
+
+  react-dom@19.2.0:
+    resolution: {integrity: sha512-HHHH}
+    peerDependencies:
+      react: ^19.2.0
+
+  react@19.2.0:
+    resolution: {integrity: sha512-IIII}
+
+  typescript@6.0.3:
+    resolution: {integrity: sha512-JJJJ}
+    hasBin: true
+
+  vite@8.0.0:
+    resolution: {integrity: sha512-KKKK}
+
+  vitest@4.0.0:
+    resolution: {integrity: sha512-LLLL}
+
+  youch-core@0.3.3:
+    resolution: {integrity: sha512-MMMM}
+
+  youch@4.1.1:
+    resolution: {integrity: sha512-NNNN}
+
+  zod@4.6.7:
+    resolution: {integrity: sha512-OOOO}
+
+snapshots:
+
+  '@adonisjs/assembler@8.6.2(typescript@6.0.3)':
+    dependencies:
+      typescript: 6.0.3
+
+  '@adonisjs/core@7.7.2(@adonisjs/assembler@8.6.2(typescript@6.0.3))(youch@4.1.1)':
+    dependencies:
+      '@adonisjs/assembler': 8.6.2(typescript@6.0.3)
+      youch: 4.1.1
+
+  dotenv@17.2.0: {}
+
+  drizzle-orm@0.45.0(pg@8.16.0):
+    optionalDependencies:
+      pg: 8.16.0
+
+  loose-envify@1.4.0: {}
+
+  pg-types@4.0.2: {}
+
+  pg@8.16.0:
+    dependencies:
+      pg-types: 4.0.2
+
+  react-dom@19.2.0(react@19.2.0):
+    dependencies:
+      loose-envify: 1.4.0
+      react: 19.2.0
+
+  react@19.2.0: {}
+
+  typescript@6.0.3: {}
+
+  vite@8.0.0: {}
+
+  vitest@4.0.0: {}
+
+  youch-core@0.3.3: {}
+
+  youch@4.1.1:
+    dependencies:
+      youch-core: 0.3.3
+
+  zod@4.6.7: {}

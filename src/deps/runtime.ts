@@ -86,12 +86,17 @@ export function nodeImageVersion(image: string): { version: string } | { reason:
 }
 
 /**
- * Reads the Node.js version a directory declares, at its root: `.nvmrc`, `.node-version`,
- * `package.json` `engines.node`, then the last `FROM` of `Dockerfile`; the first exact version
- * wins. A range, an alias or a tag is never a version: it is listed with its reason. File content
- * is untrusted, so every value shown goes through `oneLine`.
+ * Reads the Node.js version a directory declares: `.nvmrc`, `.node-version`, `package.json`
+ * `engines.node`, then the last `FROM` of `Dockerfile`; the first exact version wins. The
+ * `folders` (relative to the directory, `''` for its root) are searched in order, every source of
+ * one before the next: a workspace, then the root of its monorepo. A range, an alias or a tag is
+ * never a version: it is listed with its reason. File content is untrusted, so every value shown
+ * goes through `oneLine`.
  */
-export function detectNodeRuntime(reader: DirectoryReader): RuntimeChoice {
+export function detectNodeRuntime(
+  reader: DirectoryReader,
+  folders: readonly string[] = [''],
+): RuntimeChoice {
   const skipped: SkippedSource[] = []
   const found = (source: string, version: string): RuntimeChoice => ({
     runtime: { name: 'node', version, source },
@@ -112,36 +117,44 @@ export function detectNodeRuntime(reader: DirectoryReader): RuntimeChoice {
     return result.kind === 'ok' ? result.text : null
   }
 
-  for (const source of ['.nvmrc', '.node-version']) {
-    const text = read(source)
-    if (text === null) continue
-    const value = versionFile(text)
-    const version = exactNodeVersion(value)
-    if (version !== null) return found(source, version)
-    skipped.push({ source, reason: whyNotExact(value) })
-  }
-
-  const manifest = read('package.json')
-  if (manifest !== null) {
-    const engine = enginesNode(manifest)
-    if (engine === 'invalid') {
-      skipped.push({ source: 'package.json', reason: 'not valid JSON' })
-    } else if (engine !== undefined) {
-      const version = exactNodeVersion(engine)
-      if (version !== null) return found('package.json', version)
-      skipped.push({ source: 'package.json', reason: `engines.node ${whyNotExact(engine.trim())}` })
+  for (const folder of folders) {
+    const at = (file: string) => (folder === '' ? file : `${folder}/${file}`)
+    for (const source of [at('.nvmrc'), at('.node-version')]) {
+      const text = read(source)
+      if (text === null) continue
+      const value = versionFile(text)
+      const version = exactNodeVersion(value)
+      if (version !== null) return found(source, version)
+      skipped.push({ source, reason: whyNotExact(value) })
     }
-  }
 
-  const dockerfile = read('Dockerfile')
-  if (dockerfile !== null) {
-    const image = lastFromImage(dockerfile)
-    if (image === null) {
-      skipped.push({ source: 'Dockerfile', reason: 'no FROM instruction' })
-    } else {
-      const result = nodeImageVersion(image)
-      if ('version' in result) return found('Dockerfile', result.version)
-      skipped.push({ source: 'Dockerfile', reason: result.reason })
+    const manifestSource = at('package.json')
+    const manifest = read(manifestSource)
+    if (manifest !== null) {
+      const engine = enginesNode(manifest)
+      if (engine === 'invalid') {
+        skipped.push({ source: manifestSource, reason: 'not valid JSON' })
+      } else if (engine !== undefined) {
+        const version = exactNodeVersion(engine)
+        if (version !== null) return found(manifestSource, version)
+        skipped.push({
+          source: manifestSource,
+          reason: `engines.node ${whyNotExact(engine.trim())}`,
+        })
+      }
+    }
+
+    const dockerfileSource = at('Dockerfile')
+    const dockerfile = read(dockerfileSource)
+    if (dockerfile !== null) {
+      const image = lastFromImage(dockerfile)
+      if (image === null) {
+        skipped.push({ source: dockerfileSource, reason: 'no FROM instruction' })
+      } else {
+        const result = nodeImageVersion(image)
+        if ('version' in result) return found(dockerfileSource, result.version)
+        skipped.push({ source: dockerfileSource, reason: result.reason })
+      }
     }
   }
   return { runtime: null, skipped, origin: 'files' }
