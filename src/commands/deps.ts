@@ -17,7 +17,7 @@ import {
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { GitRepository } from '../git.ts'
-import { ErriloClient } from '../http.ts'
+import { ErriloClient, HttpError } from '../http.ts'
 import { oneLine } from '../text.ts'
 import type { Command, CommandContext } from './types.ts'
 
@@ -50,6 +50,13 @@ members themselves are local code, never sent. No other lock file is read. An un
 importer fails and names the known ones. The runtime is read in <path> first, then at the
 root. A package that a production package only declares as an optional peer is never
 followed: it is production only when a production path reaches it on its own.
+
+Provenance (npm only): for each package, whether the project declares it, the direct
+dependencies it is reached through and one shortest path from one of them, read from the lock
+files (package-lock.json v2 and v3, pnpm-lock.yaml, yarn.lock, bun.lock), so that Errilo can tell
+which dependency to upgrade. A private package, local code or a development package never shows
+in it, and a path that would name one is not sent. --dry-run shows it. An Errilo that does not
+know it yet refuses it: errilo-cli then sends the list again without it, and says so.
 
 Left out: development dependencies, local code (paths, links, workspace members) and
 packages from a private registry or a git repository, unless --include-private. A lock file
@@ -201,6 +208,15 @@ function isUploadAnswer(answer: unknown): answer is { packages: number; releaseC
   )
 }
 
+/** `  npm css-what 6.2.2  via mjml: mjml > mjml-core` for a transitive package. */
+function dryRunLine(entry: ReleasePackage): string {
+  const line = `  ${entry.ecosystem} ${entry.name} ${entry.version}`
+  if (entry.direct === true || (entry.via === undefined && entry.path === undefined)) return line
+  const via = entry.via && entry.via.length > 0 ? `via ${entry.via.join(', ')}` : ''
+  const path = entry.path ? entry.path.join(' > ') : ''
+  return `${line}  ${[via, path].filter((part) => part !== '').join(': ')}`.trimEnd()
+}
+
 function dryRun(
   inventory: Inventory,
   filesRead: readonly string[],
@@ -215,7 +231,7 @@ function dryRun(
     ...(inventory.workspace ? [workspaceLine(inventory.workspace)] : []),
     `Files read: ${filesRead.join(', ')}`,
     `Packages: ${inventory.packages.length}${byEcosystem === '' ? '' : ` (${byEcosystem})`}`,
-    ...inventory.packages.map((entry) => `  ${entry.ecosystem} ${entry.name} ${entry.version}`),
+    ...inventory.packages.map(dryRunLine),
     ...(left ? [left] : []),
     ...runtimeDryRunLines(runtimeChoice),
     'Dry run: nothing was sent.',
@@ -238,13 +254,28 @@ async function send(
   if (!project) throw new CliError('missing project: set SENTRY_PROJECT or --project')
   const client = new ErriloClient(config, context.logger, 'project:releases')
   const path = `api/v1/organizations/${encodeURIComponent(org)}/projects/${encodeURIComponent(project)}/releases/${encodeURIComponent(release)}/packages`
-  const answer = await client.json<unknown>('PUT', path, {
-    packages: inventory.packages,
-    // Without a runtime the key is omitted: Errilo then clears the declared one.
-    ...(runtimeChoice.runtime
-      ? { runtime: { name: 'node', version: runtimeChoice.runtime.version } }
-      : {}),
-  })
+  // Without a runtime the key is omitted: Errilo then clears the declared one.
+  const runtime = runtimeChoice.runtime
+    ? { runtime: { name: 'node', version: runtimeChoice.runtime.version } }
+    : {}
+  let answer: unknown
+  let withoutProvenance = false
+  try {
+    answer = await client.json<unknown>('PUT', path, { packages: inventory.packages, ...runtime })
+  } catch (error) {
+    // An Errilo older than geterrilo/errilo#746 refuses the provenance keys with a 422.
+    const hasProvenance = inventory.packages.some(
+      (entry) => entry.direct !== undefined || entry.via !== undefined || entry.path !== undefined,
+    )
+    if (!(error instanceof HttpError) || error.status !== 422 || !hasProvenance) throw error
+    const plain = inventory.packages.map(({ ecosystem, name, version }) => ({
+      ecosystem,
+      name,
+      version,
+    }))
+    answer = await client.json<unknown>('PUT', path, { packages: plain, ...runtime })
+    withoutProvenance = true
+  }
   if (!isUploadAnswer(answer)) {
     throw new CliError('Errilo answered something errilo-cli does not understand')
   }
@@ -253,6 +284,11 @@ async function send(
   const left = leftOut(inventory.left)
   const lines = [
     `Sent ${plural(inventory.packages.length, 'package')}${details} for release ${shownRelease}${inventory.workspace ? `, workspace ${inventory.workspace.name}` : ''}: Errilo stored ${plural(answer.packages, 'package')}${answer.releaseCreated ? ', release created' : ''}${runtimeSummary(runtimeChoice)}.`,
+    ...(withoutProvenance
+      ? [
+          'Errilo refused the provenance of the packages (an older version?): the list was sent without it.',
+        ]
+      : []),
     ...(left ? [left] : []),
     ...skippedLines(runtimeChoice),
   ]

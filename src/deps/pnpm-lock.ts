@@ -1,9 +1,9 @@
 import { posix } from 'node:path'
 import { CliError } from '../errors.ts'
 import { oneLine } from '../text.ts'
-import { reachable } from './graph.ts'
+import { provenance, reachable } from './graph.ts'
 import { isPublicNpmUrl } from './registries.ts'
-import type { Candidate, Origin } from './types.ts'
+import type { Candidate, Origin, Provenance } from './types.ts'
 import { emptyLock, isObject, objectAt, type ParsedLock, stringAt } from './types.ts'
 
 const LOCAL_VERSION = /^(link|file|workspace|portal):/
@@ -179,6 +179,7 @@ function readPnpmDocument(data: unknown, workspace?: string): PnpmWorkspace {
   const packages = objectAt(data, 'packages') ?? {}
   const snapshots = objectAt(data, 'snapshots')
   if (!snapshots) {
+    const graph = v6Provenance(data, packages)
     for (const [key, entry] of Object.entries(packages)) {
       if (isObject(entry) && entry.dev === true) {
         lock.dev++
@@ -187,7 +188,7 @@ function readPnpmDocument(data: unknown, workspace?: string): PnpmWorkspace {
       const parsed = splitKey(key)
       const version = stringAt(entry, 'version') ?? parsed?.version
       const name = stringAt(entry, 'name') ?? parsed?.name
-      add(lock, name, version, originOf(entry))
+      add(lock, name, version, originOf(entry), graph.get(key))
     }
     return { lock, members: [], otherWorkspaces: 0 }
   }
@@ -212,7 +213,7 @@ function readPnpmDocument(data: unknown, workspace?: string): PnpmWorkspace {
     }
     return found
   }
-  const walk = (ids: readonly string[]) => {
+  const rootsOf = (ids: readonly string[]) => {
     const roots: string[] = []
     for (const id of ids) {
       for (const [name, version] of productionEntries(objectAt(importers, id))) {
@@ -220,11 +221,15 @@ function readPnpmDocument(data: unknown, workspace?: string): PnpmWorkspace {
         if (key) roots.push(key)
       }
     }
-    return reachable(roots, next)
+    return roots
   }
+  const walk = (ids: readonly string[]) => reachable(rootsOf(ids), next)
+  const nameOfKey = (key: string) =>
+    stringAt(objectAt(packages, bareOf(key)), 'name') ?? splitKey(bareOf(key))?.name
+  const graph = provenance(rootsOf(rootImporters), next, nameOfKey)
 
   const production = new Set<string>()
-  for (const key of walk(rootImporters)) {
+  for (const key of graph.keys()) {
     const bare = bareOf(key)
     // A path or a link (`name@file:..`, `name@link:..`) is the project's own code.
     const local = LOCAL_VERSION.test(bare.slice(bare.lastIndexOf('@') + 1))
@@ -237,6 +242,7 @@ function readPnpmDocument(data: unknown, workspace?: string): PnpmWorkspace {
       stringAt(entry, 'name') ?? parsed?.name,
       stringAt(entry, 'version') ?? parsed?.version,
       local ? 'local' : originOf(entry),
+      graph.get(key),
     )
   }
   const known = Object.keys(packages)
@@ -252,16 +258,50 @@ function readPnpmDocument(data: unknown, workspace?: string): PnpmWorkspace {
   return { lock, members: rootImporters.filter((id) => id !== workspace), otherWorkspaces }
 }
 
+/** Key of `packages` (lockfile v6) for a dependency `name` at `version` (an alias is a key). */
+function v6Key(name: string, version: string): string | undefined {
+  if (LOCAL_VERSION.test(version)) return undefined
+  return version.startsWith('/') ? version : `/${name}@${version}`
+}
+
+/**
+ * Lockfile v6 (no `snapshots`): packages are keyed `/name@version` and list the versions of
+ * their dependencies. The graph from the production entries of the importers; a key that does
+ * not resolve leads nowhere (no provenance for the packages it would reach).
+ */
+function v6Provenance(data: unknown, packages: Record<string, unknown>): Map<string, Provenance> {
+  const next = (key: string): string[] => {
+    const found: string[] = []
+    for (const [name, version] of productionEntries(objectAt(packages, key))) {
+      const following = v6Key(name, version)
+      if (following !== undefined && Object.hasOwn(packages, following)) found.push(following)
+    }
+    return found
+  }
+  const nameOf = (key: string) =>
+    stringAt(objectAt(packages, key), 'name') ?? splitKey(bareOf(key))?.name
+  const roots: string[] = []
+  for (const importer of Object.values(importersOf(data))) {
+    for (const [name, version] of productionEntries(importer)) {
+      const key = v6Key(name, version)
+      if (key !== undefined && Object.hasOwn(packages, key)) roots.push(key)
+    }
+  }
+  return provenance(roots, next, nameOf)
+}
+
 function add(
   lock: ParsedLock,
   name: string | undefined,
   version: string | undefined,
   origin: Origin,
+  found?: Provenance,
 ): void {
   if (name === undefined || version === undefined) {
     lock.invalid++
     return
   }
   const candidate: Candidate = { ecosystem: 'npm', name, version, origin }
+  if (found) candidate.provenance = found
   lock.candidates.push(candidate)
 }

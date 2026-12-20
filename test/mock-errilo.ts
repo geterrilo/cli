@@ -21,6 +21,8 @@ export interface MockErriloOptions {
   chunkUploadUrl?: string
   /** States answered once all chunks are there, in order; the last one repeats. Default: ['ok']. */
   assembleStates?: string[]
+  /** `PUT .../packages`: a package with `direct`, `via` or `path` gets a 422, like an Errilo older than #746. */
+  refuseProvenance?: boolean
   /** Answer every request with this status and `{ detail }`. */
   failWith?: { status: number; detail: string }
   /** Answer of `previous-with-commits` (default: `{}`, no previous release with commits). */
@@ -198,6 +200,15 @@ export function startMockErrilo(options: MockErriloOptions = {}) {
           packages: { ecosystem: string; name: string; version: string }[]
         }
         recorded.json = body
+        if (
+          options.refuseProvenance &&
+          body.packages.some((p) => 'direct' in p || 'via' in p || 'path' in p)
+        ) {
+          return Response.json(
+            { errors: [{ field: 'packages.0.direct', message: 'Unrecognized key' }] },
+            { status: 422 },
+          )
+        }
         const version = decodeURIComponent(packagesRoute[3] as string)
         const releaseCreated = !releases.has(version)
         if (releaseCreated) releases.set(version, { version, dateReleased: null })

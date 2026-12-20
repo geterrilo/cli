@@ -1,4 +1,4 @@
-import { reachable } from './graph.ts'
+import { provenance } from './graph.ts'
 import { npmSourceOrigin } from './registries.ts'
 import type { Origin } from './types.ts'
 import { emptyLock, isObject, keysAt, objectAt, type ParsedLock, stringAt } from './types.ts'
@@ -96,16 +96,24 @@ export function readBunLock(data: unknown): ParsedLock {
       if (key !== undefined) roots.push(key)
     }
   }
-  const seen = reachable(roots, (key) =>
-    (packages.get(key)?.dependencies ?? []).flatMap((dependency) => resolve(key, dependency) ?? []),
+  const graph = provenance(
+    roots,
+    (key) =>
+      (packages.get(key)?.dependencies ?? []).flatMap(
+        (dependency) => resolve(key, dependency) ?? [],
+      ),
+    (key) => packages.get(key)?.name,
   )
+  const seen = new Set(graph.keys())
   for (const key of seen) {
+    const known = graph.get(key)
     const found = packages.get(key) as BunPackage
     lock.candidates.push({
       ecosystem: 'npm',
       name: found.name,
       version: found.version,
       origin: found.origin,
+      ...(known ? { provenance: known } : {}),
     })
   }
   lock.dev = [...packages.entries()].filter(

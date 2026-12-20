@@ -11,12 +11,27 @@ export type Ecosystem = 'npm' | 'pypi' | 'packagist' | 'crates.io'
  */
 export type Origin = 'public' | 'private' | 'local' | 'unrecorded'
 
+/**
+ * Where an npm package comes from, as read from the lock file (names not yet filtered: the
+ * collector keeps only the packages that are sent in the same upload).
+ */
+export interface Provenance {
+  /** Declared by the project itself. */
+  direct: boolean
+  /** The direct dependencies it is reached through. */
+  via: string[]
+  /** Names of one shortest path, from a direct dependency to the parent of the package. */
+  path?: string[]
+}
+
 /** A production dependency found in a lock file, before filtering. */
 export interface Candidate {
   ecosystem: Ecosystem
   name: string
   version: string
   origin: Origin
+  /** npm only, when the lock file holds the graph. */
+  provenance?: Provenance
 }
 
 /** What a lock file reader returns. Development dependencies are already left out. */

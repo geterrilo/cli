@@ -8,7 +8,7 @@ import { readNpmLock } from './npm-lock.ts'
 import { readPnpmLock, readPnpmWorkspace } from './pnpm-lock.ts'
 import { readPoetryLock } from './poetry-lock.ts'
 import { loadNpmRegistrySettings, parseOrFail } from './registries.ts'
-import type { Candidate, Ecosystem, ParsedLock } from './types.ts'
+import type { Candidate, Ecosystem, ParsedLock, Provenance } from './types.ts'
 import { readUvLock } from './uv-lock.ts'
 import { readYarnLock } from './yarn-lock.ts'
 
@@ -16,6 +16,9 @@ import { readYarnLock } from './yarn-lock.ts'
 export const MAX_PACKAGES = 20_000
 const MAX_NAME_LENGTH = 255
 const MAX_VERSION_LENGTH = 128
+/** Limits of `releasePackageSchema` for `via` and `path` (geterrilo/errilo#746). */
+const MAX_VIA = 20
+const MAX_PATH_LINKS = 32
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+_~!-]*$/
 // oxlint-disable-next-line no-control-regex -- refusing them is the point.
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/
@@ -24,6 +27,52 @@ export interface ReleasePackage {
   ecosystem: Ecosystem
   name: string
   version: string
+  /** npm only: the project declares the package. */
+  direct?: boolean
+  /** npm only: the direct dependencies that bring it, sorted. */
+  via?: string[]
+  /** npm only: one shortest path from a direct dependency to its parent; absent when unknown or too long. */
+  path?: string[]
+}
+
+/** The provenance of the candidates of one package, merged. */
+function mergeProvenance(known: Provenance | undefined, found: Provenance | undefined) {
+  if (!found) return known
+  if (!known)
+    return {
+      direct: found.direct,
+      via: [...found.via],
+      ...(found.path ? { path: found.path } : {}),
+    }
+  const path =
+    found.path && (!known.path || found.path.length < known.path.length) ? found.path : known.path
+  return {
+    direct: known.direct || found.direct,
+    via: [...new Set([...known.via, ...found.via])],
+    ...(path ? { path } : {}),
+  }
+}
+
+/**
+ * Keeps in the provenance only names of packages sent in the same upload: `via` is sorted and
+ * capped, `path` is kept whole or not at all.
+ */
+function finishProvenance(
+  entry: ReleasePackage,
+  provenance: Provenance,
+  sent: ReadonlySet<string>,
+): ReleasePackage {
+  const via = [...new Set(provenance.via)]
+    .filter((name) => sent.has(name) && name !== entry.name)
+    .toSorted(compare)
+    .slice(0, MAX_VIA)
+  const { path } = provenance
+  const keepPath =
+    path !== undefined &&
+    path.length >= 1 &&
+    path.length <= MAX_PATH_LINKS &&
+    path.every((name) => sent.has(name))
+  return { ...entry, direct: provenance.direct, via, ...(keepPath ? { path } : {}) }
 }
 
 /** What was read but not sent, by reason. */
@@ -171,6 +220,7 @@ export function collectDependencies(reader: DirectoryReader, options: CollectOpt
   let settings: ReturnType<typeof loadNpmRegistrySettings> | undefined
   const privateBySource = new Map<string, number>()
   const unique = new Map<string, ReleasePackage>()
+  const provenances = new Map<string, Provenance>()
   for (const candidate of candidates) {
     let { origin } = candidate
     if (origin === 'unrecorded') {
@@ -195,7 +245,15 @@ export function collectDependencies(reader: DirectoryReader, options: CollectOpt
     }
     const { ecosystem, version } = candidate
     const name = candidate.name.trim()
-    unique.set(`${ecosystem}\0${name}\0${version}`, { ecosystem, name, version })
+    const key = `${ecosystem}\0${name}\0${version}`
+    unique.set(key, { ecosystem, name, version })
+    const merged = mergeProvenance(provenances.get(key), candidate.provenance)
+    if (merged) provenances.set(key, merged)
+  }
+  const sent = new Set<string>()
+  for (const entry of unique.values()) if (entry.ecosystem === 'npm') sent.add(entry.name)
+  for (const [key, found] of provenances) {
+    unique.set(key, finishProvenance(unique.get(key) as ReleasePackage, found, sent))
   }
   for (const [source, count] of privateBySource) {
     warnings.push(

@@ -87,10 +87,10 @@ describe('deps upload: npm and Composer', () => {
     expect(errilo.requests[0]?.authorization).toBe(`Bearer ${TOKEN}`)
     expect(errilo.requests[0]?.json).toEqual({
       packages: [
-        { ecosystem: 'npm', name: '@scope/util', version: '2.1.0' },
+        { ecosystem: 'npm', name: '@scope/util', version: '2.1.0', direct: true, via: [] },
         { ecosystem: 'npm', name: 'devopt', version: '0.4.0' },
         { ecosystem: 'npm', name: 'left-pad', version: '1.1.0' },
-        { ecosystem: 'npm', name: 'left-pad', version: '1.3.0' },
+        { ecosystem: 'npm', name: 'left-pad', version: '1.3.0', direct: true, via: [] },
         { ecosystem: 'packagist', name: 'monolog/monolog', version: '3.5.0' },
         { ecosystem: 'packagist', name: 'symfony/console', version: '6.4.1' },
       ],

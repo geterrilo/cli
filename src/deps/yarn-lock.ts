@@ -1,7 +1,7 @@
 import { CliError } from '../errors.ts'
-import { reachable } from './graph.ts'
+import { provenance } from './graph.ts'
 import { npmSourceOrigin } from './registries.ts'
-import type { Origin } from './types.ts'
+import type { Origin, Provenance } from './types.ts'
 import { emptyLock, isObject, keysAt, objectAt, type ParsedLock, stringAt } from './types.ts'
 
 interface Entry {
@@ -51,6 +51,7 @@ export function readYarnLock(text: string, manifest: unknown): ParsedLock {
     (berry && !range.includes(':') ? descriptors.get(`${name}@npm:${range}`) : undefined)
 
   let selected: Set<number>
+  let graph = new Map<string, Provenance>()
   if (manifest === undefined) {
     selected = new Set(entries.keys())
     lock.warnings.push(
@@ -62,19 +63,21 @@ export function readYarnLock(text: string, manifest: unknown): ParsedLock {
       const index = found(name, range)
       if (index !== undefined) roots.push(index)
     }
-    selected = new Set(
-      [
-        ...reachable(roots.map(String), (node) => {
-          const entry = entries[Number(node)]
-          const following: string[] = []
-          for (const [name, range] of entry?.dependencies ?? []) {
-            const index = found(name, range)
-            if (index !== undefined) following.push(String(index))
-          }
-          return following
-        }),
-      ].map(Number),
+    const nameOf = (node: string) => entries[Number(node)]?.name
+    graph = provenance(
+      roots.map(String),
+      (node) => {
+        const entry = entries[Number(node)]
+        const following: string[] = []
+        for (const [name, range] of entry?.dependencies ?? []) {
+          const index = found(name, range)
+          if (index !== undefined) following.push(String(index))
+        }
+        return following
+      },
+      nameOf,
     )
+    selected = new Set([...graph.keys()].map(Number))
     lock.dev = [...entries.entries()].filter(
       ([index, entry]) => !selected.has(index) && entry.origin !== 'local',
     ).length
@@ -85,11 +88,13 @@ export function readYarnLock(text: string, manifest: unknown): ParsedLock {
       lock.invalid++
       continue
     }
+    const known = graph.get(String(index))
     lock.candidates.push({
       ecosystem: 'npm',
       name: entry.name,
       version: entry.version,
       origin: entry.origin,
+      ...(known ? { provenance: known } : {}),
     })
   }
   return lock

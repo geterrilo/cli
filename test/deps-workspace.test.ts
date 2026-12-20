@@ -68,6 +68,13 @@ const API = [
   'zod 4.6.7',
 ]
 
+/** What `--dry-run` adds to the transitive packages of `API`: the provenance. */
+const TRANSITIVE: Record<string, string> = {
+  'pg-types 4.0.2': '  via pg: pg',
+  'youch 4.1.1': '  via @adonisjs/core: @adonisjs/core',
+  'youch-core 0.3.3': '  via @adonisjs/core: @adonisjs/core > youch',
+}
+
 /** What `apps/web` reaches. */
 const WEB = [
   'dotenv 17.2.0',
@@ -139,7 +146,7 @@ describe('deps upload --workspace: one importer of a pnpm monorepo', () => {
         'Workspace: apps/api (members followed: packages/shared, packages/config)',
         'Files read: pnpm-lock.yaml, .nvmrc',
         'Packages: 8 (npm 8)',
-        ...API.map((line) => `  npm ${line}`),
+        ...API.map((line) => `  npm ${line}${TRANSITIVE[line] ?? ''}`),
         'Left out: 4 development, 3 of other workspaces only',
         'Runtime: node 26.15.1 (from .nvmrc)',
         'Dry run: nothing was sent.',
