@@ -12,6 +12,7 @@ import { ingestCommand } from './ingest.ts'
 import { releaseCommand } from './release.ts'
 import { runCommand } from './run.ts'
 import { scrubCommand } from './scrub.ts'
+import { shipCommand } from './ship.ts'
 import { sourcemapCommand } from './sourcemap.ts'
 import type { Command } from './types.ts'
 
@@ -31,5 +32,6 @@ export const commands: readonly Command[] = [
   releaseCommand,
   runCommand,
   scrubCommand,
+  shipCommand,
   sourcemapCommand,
 ]

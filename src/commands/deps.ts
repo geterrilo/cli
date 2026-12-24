@@ -167,7 +167,7 @@ function workspaceLine(workspace: NonNullable<Inventory['workspace']>): string {
  * leading `./` and a trailing `/` are dropped; `..`, an absolute path, a backslash, a drive or a
  * control character is refused before anything is read.
  */
-function parseWorkspace(given: string | undefined): string | undefined {
+export function parseWorkspace(given: string | undefined): string | undefined {
   if (given === undefined) return undefined
   if (given.trim() === '') throw new UsageError('invalid --workspace: it is empty')
   let value = given

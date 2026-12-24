@@ -7,7 +7,16 @@ The command line tool of [Errilo](https://errilo.com), the error tracker compati
 1. **Replace Sentry CLI in your CI without rewriting anything.** Same commands, same options, same environment variables: migrating means replacing `sentry-cli` (or `sentry`) with `errilo-cli`. It follows the latest Sentry CLI release, v4 today (`sourcemap upload`, `release create`).
 2. **Add commands Sentry does not have**: try Errilo without an SDK, block a deployment that breaks, send the production dependencies of a release so Errilo can warn you about known vulnerabilities, spot the risk of a pull request, reproduce an error, check what personal data gets filtered.
 
-> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `scrub`, `auth login`, `auth logout`, `deploy check`, `deps upload`. Spotting the risk of a pull request and reproducing an error are in development.
+In your CI, one command deploys and tells Errilo everything about the release:
+
+```sh
+export SENTRY_AUTH_TOKEN=... SENTRY_ORG=my-org SENTRY_PROJECT=my-project
+errilo-cli ship ./dist -- npm run deploy
+```
+
+It names the release, writes the name and the debug IDs into the build, uploads the source maps, associates the commits, runs your deploy command, records the deploy and sends the production dependencies. No release name to choose, for a JavaScript application, nothing to set where it runs: see [`ship`](#ship-build-directory----deploy-command).
+
+> **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `ship`, `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `scrub`, `auth login`, `auth logout`, `deploy check`, `deps upload`. Spotting the risk of a pull request and reproducing an error are in development.
 
 **Switching from Sentry CLI?** Read [Differences from Sentry CLI](docs/differences-from-sentry-cli.md): every known difference, and whether it changes anything for you.
 
@@ -79,6 +88,38 @@ A project given as `<org>/<project>` also sets the organization, unless one is s
 `deploy check` is the one command where `1` means "the release is broken": it never exits `1` for anything else, and never exits `0` when Errilo could not answer.
 
 ## Commands
+
+### `ship [<build directory>] -- <deploy command>`
+
+The whole deployment in one command, under one release name:
+
+```sh
+errilo-cli ship ./dist -- npm run deploy          # the build is in ./dist
+errilo-cli ship -- vercel deploy --prod           # the deploy command builds the application
+errilo-cli ship ./dist --dry-run -- npm run deploy
+```
+
+1. Chooses the name: `--release`, else `SENTRY_RELEASE`, else the readable name of [`release propose-version --calver`](#release-propose-version).
+2. With a build directory: `sourcemap inject --release`, then `sourcemap upload`.
+3. `release create`, then `release set-commits`.
+4. Runs the deploy command, with `SENTRY_RELEASE` and `SENTRY_ENVIRONMENT` in its environment.
+5. `release deploy`, then `deps upload`.
+
+| Option                 | Description                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `--release <version>`  | Name of the release                                                               |
+| `--environment <name>` | Environment of the deploy. Default: `SENTRY_ENVIRONMENT`, else `production`       |
+| `--dir <path>`         | Directory that holds the lock files, as in `deps upload`                          |
+| `--workspace <path>`   | pnpm monorepo: the importer to list, as in `deps upload`                          |
+| `-n`, `--dry-run`      | Print the name and the steps: nothing is sent, nothing is written, nothing is run |
+
+- The exit code is the one of the deploy command. When it fails, no deploy is recorded and no dependency is sent.
+- **Errilo never blocks a deploy.** A step that Errilo refuses, or that finds nothing (no source map, no lock file, no git history), is a warning. When Errilo does not answer, the deploy command runs after one timeout (60 seconds), and the steps that Errilo missed are tried again once after it.
+- What is wrong on your side stops everything before the deploy command: a missing token, organization or project, an invalid option, a build directory that does not exist, a build file that cannot be written. A token that Errilo refuses is a warning: check the first run.
+- The deploy command runs without a shell: for `&&`, a pipe or a variable, call a script, or `sh -c '...'`. stdout is the one of the deploy command: errilo-cli writes on stderr, except for `--dry-run`.
+- Leave the build directory out when the deploy command builds the application (Next.js, Docker): the build reads `SENTRY_RELEASE`. In Docker, pass it on (`--build-arg SENTRY_RELEASE`).
+- One project per call. A Python or PHP application gets its release where it runs: give it the same `SENTRY_RELEASE`.
+- The commits since the previous release need the git history (`fetch-depth: 0` with `actions/checkout`); without it, the last ones that git has are sent.
 
 ### `sourcemap inject <directory>`
 

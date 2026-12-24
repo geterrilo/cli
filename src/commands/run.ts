@@ -1,4 +1,5 @@
 import { basename } from 'node:path'
+import { runChild } from '../child.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { type Dsn, parseDsn } from '../ingest/dsn.ts'
 import { sendEvent } from '../ingest/send.ts'
@@ -170,17 +171,6 @@ function stackOf(stderr: string) {
   return undefined
 }
 
-function signalNumber(signal: string | null | undefined): number {
-  const numbers: Record<string, number> = {
-    SIGHUP: 1,
-    SIGINT: 2,
-    SIGQUIT: 3,
-    SIGKILL: 9,
-    SIGTERM: 15,
-  }
-  return signal ? (numbers[signal] ?? 1) : 1
-}
-
 export const runCommand: Command = {
   name: 'run',
   summary: 'Run a command and report its failure to Errilo, without an SDK',
@@ -191,36 +181,15 @@ export const runCommand: Command = {
     const tail = new Tail(options.lines)
     const started = Date.now()
 
-    let exitCode: number
-    let signal: string | null = null
-    let spawnError: string | undefined
-    try {
-      const child = Bun.spawn(options.command, {
-        cwd: context.cwd,
-        stdin: 'inherit',
-        stdout: 'inherit',
-        stderr: 'pipe',
-      })
-      const forward = (name: NodeJS.Signals) => () => child.kill(name)
-      const onInt = forward('SIGINT')
-      const onTerm = forward('SIGTERM')
-      process.on('SIGINT', onInt)
-      process.on('SIGTERM', onTerm)
-      const decoder = new TextDecoder()
-      for await (const chunk of child.stderr) {
-        const text = decoder.decode(chunk, { stream: true })
+    const { exitCode, signal, spawnError } = await runChild(options.command, {
+      cwd: context.cwd,
+      onStderr: (text) => {
         context.io.stderr(text)
         tail.push(text)
-      }
-      exitCode = await child.exited
-      signal = typeof child.signalCode === 'string' ? child.signalCode : null
-      process.off('SIGINT', onInt)
-      process.off('SIGTERM', onTerm)
-      if (signal) exitCode = 128 + signalNumber(signal)
-    } catch (error) {
-      spawnError = error instanceof Error ? error.message : String(error)
+      },
+    })
+    if (spawnError) {
       context.io.stderr(`errilo-cli: cannot run ${options.command[0]}: ${spawnError}\n`)
-      exitCode = 127
     }
     if (exitCode === 0) return 0
 

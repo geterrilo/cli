@@ -19,6 +19,14 @@ export class HttpError extends CliError {
   }
 }
 
+/** No answer: Errilo is down, too slow, or the network is. */
+export class UnreachableError extends CliError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'UnreachableError'
+  }
+}
+
 /**
  * Talks to the configured Errilo, and to nothing else: every URL is checked against the
  * configured origin before the token is sent. The token never appears in logs or errors.
@@ -58,7 +66,12 @@ export class ErriloClient {
       init.headers = { 'content-type': 'application/json' }
     }
     const response = await this.request(pathOrUrl, init)
-    return (await response.json()) as T
+    try {
+      return (await response.json()) as T
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error
+      throw new UnreachableError(`Errilo at ${this.baseUrl.origin} did not finish its answer`)
+    }
   }
 
   async request(pathOrUrl: string, init: RequestInit): Promise<Response> {
@@ -78,7 +91,7 @@ export class ErriloClient {
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
-      throw new CliError(`cannot reach Errilo at ${url.origin}: ${this.#redact(reason)}`)
+      throw new UnreachableError(`cannot reach Errilo at ${url.origin}: ${this.#redact(reason)}`)
     }
     this.#logger.debug(
       `${init.method ?? 'GET'} ${url.pathname} ${response.status} (${Date.now() - started} ms)`,

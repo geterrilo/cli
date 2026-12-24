@@ -31,6 +31,15 @@ export interface Config {
   project: Setting | undefined
 }
 
+/** What an upload to a project needs and the configuration does not give, with how to set it. */
+export function missingSettings(config: Config): string[] {
+  const missing: string[] = []
+  if (!config.authToken) missing.push('auth token (SENTRY_AUTH_TOKEN)')
+  if (!config.org) missing.push('organization (SENTRY_ORG or --org)')
+  if (!config.project) missing.push('project (SENTRY_PROJECT or --project)')
+  return missing
+}
+
 export type Env = Readonly<Record<string, string | undefined>>
 
 export interface ConfigInput {

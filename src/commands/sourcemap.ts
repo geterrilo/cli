@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { parseCommandArgs, splitList } from '../args.ts'
 import { explainUnknownSubcommand } from '../compat.ts'
+import { missingSettings } from '../config.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient } from '../http.ts'
@@ -308,10 +309,7 @@ async function upload(args: readonly string[], context: CommandContext): Promise
   }
 
   const config = context.config()
-  const missing: string[] = []
-  if (!config.authToken) missing.push('auth token (SENTRY_AUTH_TOKEN)')
-  if (!config.org) missing.push('organization (SENTRY_ORG or --org)')
-  if (!config.project) missing.push('project (SENTRY_PROJECT or --project)')
+  const missing = missingSettings(config)
   if (missing.length > 0) throw new CliError(`missing ${missing.join(', ')}`)
   const org = config.org?.value as string
   const project = config.project?.value as string
