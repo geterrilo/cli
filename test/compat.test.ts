@@ -43,6 +43,7 @@ describe('Sentry CLI v3 syntax', () => {
       'run: errilo-cli release set-commits 1.0 --auto',
     ],
     [['releases', 'info', '1.0'], 'run: errilo-cli release view 1.0'],
+    [['releases', 'propose-version'], 'run: errilo-cli release propose-version'],
     [['releases'], "Sentry CLI v4 and errilo-cli use 'release'"],
     [
       ['releases', 'deploys', '1.0', 'new', '-e', 'prod'],

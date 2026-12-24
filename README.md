@@ -128,6 +128,31 @@ errilo-cli release deploy "$VERSION" production
 
 `set-commits` reads the local git history: without option, the commits since the previous release (or the last 20); `--local`, `--from <ref>`, `--path`, `--initial-depth`, `--commit REPO@[PREV..]SHA` and `--clear` as in Sentry CLI v4. Only metadata is sent: sha, author name, date, message and the paths of the files changed. In CI, fetch the history (`fetch-depth: 0` with `actions/checkout`).
 
+### `release propose-version`
+
+Prints a version for the release, alone on stdout, for a project that has no version of its own. Local only: no request, no token.
+
+```sh
+export SENTRY_RELEASE="$(errilo-cli release propose-version --calver)"
+```
+
+`--calver` makes a readable version from the date of the commit, in UTC. How to read `2026.52.32020+a1b2c3d`:
+
+| Part      | Meaning                                   |
+| --------- | ----------------------------------------- |
+| `2026`    | Year (of the ISO week)                    |
+| `52`      | ISO week                                  |
+| `3`       | Day of the week: 1 is Monday, 7 is Sunday |
+| `2020`    | Hour and minutes, UTC: 20:20              |
+| `a1b2c3d` | The commit                                |
+
+- The same commit always gives the same version, in every job and for every app deployed from it. One commit is enough: `actions/checkout` works with its default `fetch-depth`.
+- The version grows with the date of the commit, and is valid [SemVer](https://semver.org/). `+` is not allowed in a Docker tag: keep another tag for the image.
+- Give the application the same `SENTRY_RELEASE` as the CI.
+- When git cannot read a commit there (a Docker build without `.git`, for example), the full commit SHA given by the CI (`GITHUB_SHA`, `CI_COMMIT_SHA`...) is printed instead, with a warning on stderr.
+
+Without `--calver`, it prints the same version as `sentry release propose-version`: `SENTRY_RELEASE`, else the commit given by the CI or the host, else the full SHA of `HEAD`. `--json` prints the version and where it comes from.
+
 ### `ingest <file>...`
 
 Try Errilo on your own errors in a minute, without installing an SDK: reads existing logs and sends their errors to your project:

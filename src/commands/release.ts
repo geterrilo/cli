@@ -5,6 +5,7 @@ import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient } from '../http.ts'
 import { parseReleaseRef, printJson, type Release, releasesPath } from './release-common.ts'
 import { DEPLOY_HELP, DEPLOYS_HELP, deploy, deploys } from './release-deploy.ts'
+import { PROPOSE_VERSION_HELP, proposeVersionCommand } from './release-propose-version.ts'
 import { SET_COMMITS_HELP, setCommits } from './release-set-commits.ts'
 import type { Command, CommandContext } from './types.ts'
 
@@ -50,6 +51,7 @@ const SUBCOMMANDS = {
   'set-commits': { help: SET_COMMITS_HELP, run: setCommits },
   deploy: { help: DEPLOY_HELP, run: deploy },
   deploys: { help: DEPLOYS_HELP, run: deploys },
+  'propose-version': { help: PROPOSE_VERSION_HELP, run: proposeVersionCommand },
 } as const
 
 export const releaseCommand: Command = {
@@ -64,6 +66,7 @@ Subcommands:
   set-commits [<org>/]<version>  Associate commits with a release
   deploy [<org>/]<version> <environment> [name]  Record a deploy
   deploys [<org>/]<version>  List the deploys of a release
+  propose-version             Print a version for the release (--calver: a readable one)
 
 'release new' is accepted for 'release create', as in Sentry CLI v4.
 
@@ -77,7 +80,7 @@ Run 'errilo-cli release <subcommand> --help' for the options of a subcommand.`,
     }
     if (name === undefined) {
       throw new UsageError(
-        'release needs a subcommand: create, finalize, view, set-commits, deploy or deploys',
+        'release needs a subcommand: create, finalize, view, set-commits, deploy, deploys or propose-version',
       )
     }
     const subcommand = SUBCOMMANDS[(SUBCOMMAND_ALIASES[name] ?? name) as keyof typeof SUBCOMMANDS]
