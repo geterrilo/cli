@@ -13,6 +13,12 @@ export interface Commit {
   repository: string
 }
 
+/** The commit of a checkout. */
+export interface GitHead {
+  sha: string
+  committedAt: Date
+}
+
 export interface LogOptions {
   /** Commits after this one, up to HEAD (`<from>..HEAD`). Without it, the last `depth` commits. */
   from?: string | undefined
@@ -64,6 +70,15 @@ export class GitRepository {
   headCommit(): string | undefined {
     const sha = this.#run(['rev-parse', 'HEAD'], true)
     return /^[0-9a-f]{40,64}$/i.test(sha) ? sha : undefined
+  }
+
+  /** HEAD and its committer date, or undefined (no commit). Reads one commit, never the history. */
+  head(): GitHead | undefined {
+    const output = this.#run(['rev-list', '--max-count=1', '--timestamp', 'HEAD'], true)
+    const [, seconds, sha] = /^(\d+) ([0-9a-f]{40,64})$/i.exec(output) ?? []
+    if (seconds === undefined || sha === undefined) return undefined
+    const committedAt = new Date(Number(seconds) * 1000)
+    return Number.isNaN(committedAt.getTime()) ? undefined : { sha, committedAt }
   }
 
   /** Whether `sha` is a commit of this history (a shallow clone may not have it). */

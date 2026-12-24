@@ -39,7 +39,7 @@ const V3_COMMANDS: readonly V3Command[] = [
   { words: ['releases', 'delete'], v4: 'sentry release delete' },
   { words: ['releases', 'archive'], v4: 'sentry release archive' },
   { words: ['releases', 'restore'], v4: 'sentry release restore' },
-  { words: ['releases', 'propose-version'], v4: 'sentry release propose-version' },
+  { words: ['releases', 'propose-version'], errilo: 'release propose-version' },
   {
     words: ['releases', 'files'],
     v4: 'sentry sourcemap upload',
@@ -119,7 +119,6 @@ const V4_SUBCOMMANDS_NOT_COVERED: Readonly<Record<string, Readonly<Record<string
     delete: '',
     archive: '',
     restore: '',
-    'propose-version': '',
   },
   event: { list: '', send: '', analytics: '' },
   sourcemap: { resolve: '' },
