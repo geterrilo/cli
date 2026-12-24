@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/geterrilo/cli/compare/v1.7.0...v1.8.0) (2026-12-24)
+
+
+### Features
+
+* **release:** propose a release version, readable with --calver ([42e33aa](https://github.com/geterrilo/cli/commit/42e33aa788bc5afa74c0597b3d47c3a94ef5355a)), closes [#60](https://github.com/geterrilo/cli/issues/60)
+
 ## [1.7.0](https://github.com/geterrilo/cli/compare/v1.6.0...v1.7.0) (2026-12-20)
 
 
