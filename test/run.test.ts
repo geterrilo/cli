@@ -168,6 +168,57 @@ describe('run', () => {
 })
 
 describe('forbidden cases', () => {
+  test.each([
+    ['DB_PASSWORD=hunter2', 'DB_PASSWORD=********'],
+    ['API_TOKEN=/srv/hunter2', 'API_TOKEN=********'],
+    ['DATABASE_URL=postgres://app:hunter2@db', 'DATABASE_URL=postgres://app:********@db'],
+  ])('a secret in the first word shows nowhere: %s', async (first, masked) => {
+    const mock = start()
+    const sent = await run(['--dsn', dsnOf(mock.url), '--', first, './migrate.sh'])
+    const printed = await run(['--dry-run', '--', first, './migrate.sh'])
+    const event = mock.envelopes[0]?.event
+    for (const text of [JSON.stringify(event), sent.stdout, sent.stderr, printed.stdout]) {
+      expect(text).not.toContain('hunter2')
+    }
+    expect(printed.stderr).not.toContain('hunter2')
+    expect([sent.code, printed.code]).toEqual([127, 127])
+    expect(sent.stderr).toContain(`cannot run ${masked}: not found, or cannot be run\n`)
+    expect(sent.stderr).toContain("'env NAME=value <command>'")
+    expect(event).toMatchObject({
+      extra: { command: [masked, './migrate.sh'], error: 'not found, or cannot be run' },
+    })
+  })
+
+  test('the mask does not depend on the secret; one in another word hides the error too', async () => {
+    const mock = start()
+    const report = async (...command: string[]) => {
+      await run(['--dsn', dsnOf(mock.url), '--', ...command])
+      const event = mock.envelopes.at(-1)?.event as Record<string, unknown>
+      return [
+        event.message,
+        event.fingerprint,
+        event.tags,
+        (event.extra as { error: string }).error,
+      ]
+    }
+    expect(await report('DB_PASSWORD=a')).toEqual(await report(`DB_PASSWORD=${'long'.repeat(20)}`))
+    const [, , , error] = await report('no-such-command-errilo', '--password', 'hunter2')
+    expect(error).toBe('not found, or cannot be run')
+  })
+
+  test('without a secret, the command that cannot start is named as before', async () => {
+    const mock = start()
+    const { stderr } = await run(['--dsn', dsnOf(mock.url), '--', 'bin/no-such-command-errilo'])
+    const event = mock.envelopes[0]?.event as { extra: { error: string } }
+    expect(event).toMatchObject({
+      fingerprint: ['errilo-cli-run', 'no-such-command-errilo', '127'],
+      tags: { command: 'no-such-command-errilo', exit_code: '127' },
+    })
+    expect(event.extra.error).toContain('no-such-command-errilo')
+    expect(stderr).toContain(`cannot run bin/no-such-command-errilo: ${event.extra.error}\n`)
+    expect(stderr).not.toContain('env NAME=value')
+  })
+
   test('the environment of the command is never sent', async () => {
     const mock = start()
     process.env.ERRILO_RUN_TEST_SECRET = 'value-that-must-stay-local'

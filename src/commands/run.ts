@@ -19,7 +19,8 @@ const HELP = `Usage: errilo-cli run [options] -- <command> [args]...
 
 Run a command (a script, a job, a migration) and report it to Errilo when it fails, without an
 SDK. stdin and stdout go straight to the command; stderr is shown as it comes and its last lines
-are kept. errilo-cli exits with the command's exit code, always.
+are kept. errilo-cli exits with the command's exit code, always. The command runs without a shell:
+write 'env NAME=value <command>', not 'NAME=value <command>'.
 
 When the command fails (exit code other than 0), one event is sent with the command, its exit
 code, its duration and the end of stderr (a Node.js stack trace, a Python traceback or a PHP
@@ -171,6 +172,24 @@ function stackOf(stderr: string) {
   return undefined
 }
 
+/** `NAME=value command` is the syntax of a shell, and there is none here. */
+const ASSIGNMENT_HINT =
+  'errilo-cli runs the command without a shell: set the variable before errilo-cli, or run it ' +
+  "with 'env NAME=value <command>' or 'sh -c \"...\"'"
+
+/**
+ * Why the command could not start. The error of the system quotes the words of the command, maybe
+ * escaped: once one of them is masked, it is replaced as a whole.
+ */
+function startErrorToShow(
+  error: string,
+  command: readonly string[],
+  masked: readonly string[],
+): string {
+  const hidden = command.some((word, index) => word !== masked[index])
+  return hidden ? 'not found, or cannot be run' : error
+}
+
 export const runCommand: Command = {
   name: 'run',
   summary: 'Run a command and report its failure to Errilo, without an SDK',
@@ -188,13 +207,17 @@ export const runCommand: Command = {
         tail.push(text)
       },
     })
-    if (spawnError) {
-      context.io.stderr(`errilo-cli: cannot run ${options.command[0]}: ${spawnError}\n`)
-    }
     if (exitCode === 0) return 0
 
     const durationMs = Date.now() - started
+    // From here on, only the masked words are used, the program included: it may be `TOKEN=...`.
     const command = maskedCommand(options.command)
+    const program = command[0] as string
+    const startError = spawnError && startErrorToShow(spawnError, options.command, command)
+    if (startError) {
+      context.io.stderr(`errilo-cli: cannot run ${program}: ${startError}\n`)
+      if (/^[A-Za-z_]\w*=/.test(program)) context.io.stderr(`${ASSIGNMENT_HINT}\n`)
+    }
     const stderr = tail.value()
     const stack = stackOf(stderr)
     const event: Record<string, unknown> = {
@@ -205,14 +228,14 @@ export const runCommand: Command = {
       logger: 'errilo-cli.run',
       sdk: { name: 'errilo-cli.run', version: VERSION },
       message: `Command failed: ${command.join(' ')} (exit code ${exitCode}${signal ? `, ${signal}` : ''})`,
-      fingerprint: ['errilo-cli-run', basename(options.command[0] as string), String(exitCode)],
-      tags: { command: basename(options.command[0] as string), exit_code: String(exitCode) },
+      fingerprint: ['errilo-cli-run', basename(program), String(exitCode)],
+      tags: { command: basename(program), exit_code: String(exitCode) },
       extra: {
         command,
         exit_code: exitCode,
         duration_ms: durationMs,
         ...(signal ? { signal } : {}),
-        ...(spawnError ? { error: spawnError } : {}),
+        ...(startError ? { error: startError } : {}),
         ...(stderr ? { stderr_tail: stderr } : {}),
       },
     }

@@ -231,7 +231,7 @@ Report the failures of scripts, jobs and migrations without an SDK: `errilo-cli 
 errilo-cli run --dsn "https://<key>@<ingest host>/<project id>" -- node scripts/migrate.js
 ```
 
-Options: `--dsn` (default `ERRILO_DSN`, then `SENTRY_DSN`), `--release`, `--environment`, `--lines` (lines of stderr kept, default 50), `-n` / `--dry-run`. The environment of the command is never sent, and the values of secret-looking options (`--token`, `--password`...) are masked. If Errilo cannot be reached within 5 seconds, the report is dropped with a warning; without a DSN, the command still runs.
+Options: `--dsn` (default `ERRILO_DSN`, then `SENTRY_DSN`), `--release`, `--environment`, `--lines` (lines of stderr kept, default 50), `-n` / `--dry-run`. The environment of the command is never sent, and the values of secret-looking options (`--token`, `--password`...) are masked. The command runs without a shell: write `env NAME=value <command>` rather than `NAME=value <command>`. If Errilo cannot be reached within 5 seconds, the report is dropped with a warning; without a DSN, the command still runs.
 
 ### `doctor`
 
