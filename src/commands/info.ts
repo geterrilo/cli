@@ -1,3 +1,4 @@
+import { unexpectedWord } from '../args.ts'
 import { type Config, MASKED_TOKEN, type Setting } from '../config.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
@@ -33,7 +34,7 @@ Exits with 1 if the auth token, or the organization or project, is missing.`,
     let requireDefaults = true
     for (const arg of args) {
       if (arg === '--no-defaults') requireDefaults = false
-      else throw new UsageError(`unexpected argument '${arg}' for info`)
+      else throw new UsageError(`unexpected argument '${unexpectedWord(arg)}' for info`)
     }
 
     const resolved = config()

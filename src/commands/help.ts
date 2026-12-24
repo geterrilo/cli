@@ -1,3 +1,4 @@
+import { unexpectedWord } from '../args.ts'
 import { UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { formatCommandHelp, formatHelp } from '../help.ts'
@@ -15,7 +16,7 @@ export const helpCommand: Command = {
       return ExitCode.Success
     }
     const command = commands.find((candidate) => candidate.name === name)
-    if (!command) throw new UsageError(`unknown command '${name}'`)
+    if (!command) throw new UsageError(`unknown command '${unexpectedWord(name)}'`)
     io.stdout(formatCommandHelp(command))
     return ExitCode.Success
   },

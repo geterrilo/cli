@@ -1,3 +1,4 @@
+import { unexpectedWord } from './args.ts'
 /**
  * What to say about a command errilo-cli does not run: the Sentry CLI v3 syntax (with its v4
  * equivalent), a Sentry CLI v4 command not covered yet, or a typo. Sources: the public v4
@@ -134,25 +135,22 @@ const V4_SUBCOMMANDS_NOT_COVERED: Readonly<Record<string, Readonly<Record<string
 }
 
 /** An option whose name says it holds a secret: `--auth-token`, `--api-key`... */
-const SECRET_OPTION = /^--?(?:auth|[\w-]*(?:token|secret|password|api-?key)[\w-]*)(?:=|$)/i
+const SECRET_OPTION =
+  /^--?(?:auth|[\w-]*(?:token|secret|password|(?:api|access|private)[-_]?key)[\w-]*|[\w-]*[a-z0-9][-_]key)(?:=|$)/i
+
+const isSecret = (word: string | undefined) => word !== undefined && SECRET_OPTION.test(word)
 
 /**
  * The rest of a command line to show back: an option that looks like a secret is dropped, with
  * its value, so that a token passed the v3 way (`--auth-token`) never ends up in an error.
  */
 function safeRest(rest: readonly string[]): { words: string[]; droppedSecret: boolean } {
-  const words: string[] = []
-  let droppedSecret = false
-  for (let index = 0; index < rest.length; index++) {
-    const word = rest[index] as string
-    if (SECRET_OPTION.test(word)) {
-      droppedSecret = true
-      if (!word.includes('=')) index++
-      continue
-    }
-    words.push(word)
-  }
-  return { words, droppedSecret }
+  // A value is dropped even when it looks like an option: that one drops its own value too.
+  const words = rest.filter((word, index) => {
+    const before = rest[index - 1]
+    return !isSecret(word) && !(isSecret(before) && !before?.includes('='))
+  })
+  return { words, droppedSecret: rest.some(isSecret) }
 }
 
 const SECRET_HINT =
@@ -187,7 +185,7 @@ export function explainUnknownCommand(words: readonly string[], known: readonly 
   if (V4_NOT_COVERED.has(name)) {
     return `'${name}' is a Sentry CLI command that errilo-cli does not cover yet (see ${DIFFERENCES_URL})`
   }
-  return withSuggestion(`unknown command '${name}'`, name, known)
+  return withSuggestion(`unknown command '${unexpectedWord(name)}'`, name, known)
 }
 
 /** The same for a subcommand: `release info`, `sourcemap explain`... */
@@ -210,7 +208,11 @@ export function explainUnknownSubcommand(
   if (v3?.command.v4) {
     return `'${command} ${subcommand}' is the Sentry CLI v3 syntax; its v4 equivalent '${v3.command.v4}' is not covered by errilo-cli yet (see ${DIFFERENCES_URL})`
   }
-  return withSuggestion(`unknown subcommand '${command} ${subcommand}'`, subcommand, known)
+  return withSuggestion(
+    `unknown subcommand '${command} ${unexpectedWord(subcommand)}'`,
+    subcommand,
+    known,
+  )
 }
 
 function explainV3(command: V3Command, rest: readonly string[]): string {

@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import { unexpectedWord } from './args.ts'
 import { commands as defaultCommands } from './commands/index.ts'
 import type { Command } from './commands/types.ts'
 import { explainUnknownCommand } from './compat.ts'
@@ -66,7 +67,7 @@ export function parseLine(argv: readonly string[]): ParsedLine {
     } else if (token === '-v' || token === '--verbose') {
       parsed.logLevel = 'debug'
     } else if (parsed.command === undefined) {
-      if (token.startsWith('-')) throw new UsageError(`unknown option '${token}'`)
+      if (token.startsWith('-')) throw new UsageError(`unknown option '${unexpectedWord(token)}'`)
       parsed.command = token
     } else {
       parsed.args.push(token)

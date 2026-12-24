@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { parseCommandArgs } from '../args.ts'
+import { parseCommandArgs, unexpectedWord } from '../args.ts'
 import { startDevServer } from '../dev/server.ts'
 import { UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
@@ -38,7 +38,9 @@ export const devCommand: Command = {
       build: { type: 'string', multiple: true },
     })
     if (positionals.length > 0) {
-      throw new UsageError(`unexpected argument '${positionals[0]}' for dev`)
+      throw new UsageError(
+        `unexpected argument '${unexpectedWord(positionals[0] as string)}' for dev`,
+      )
     }
     if (
       values.port !== undefined &&

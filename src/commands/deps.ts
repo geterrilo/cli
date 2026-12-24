@@ -1,4 +1,4 @@
-import { parseCommandArgs } from '../args.ts'
+import { parseCommandArgs, unexpectedWord } from '../args.ts'
 import {
   collectDependencies,
   type Inventory,
@@ -92,7 +92,7 @@ Run 'errilo-cli deps upload --help' for the options.`,
     }
     if (name === undefined) throw new UsageError('deps needs a subcommand: upload')
     if (name !== 'upload') {
-      throw new UsageError(`unknown subcommand 'deps ${name}' (available: upload)`)
+      throw new UsageError(`unknown subcommand 'deps ${unexpectedWord(name)}' (available: upload)`)
     }
     if (rest.includes('--help')) {
       context.io.stdout(`${UPLOAD_HELP}\n`)
@@ -308,7 +308,7 @@ async function upload(args: readonly string[], context: CommandContext): Promise
   })
   if (positionals.length > 0) {
     throw new UsageError(
-      `deps upload takes no argument (got '${oneLine(positionals[0] as string, { max: 80 })}'): use --dir to choose the directory`,
+      `deps upload takes no argument (got '${oneLine(unexpectedWord(positionals[0] as string), { max: 80 })}'): use --dir to choose the directory`,
     )
   }
   const workspace = parseWorkspace(values.workspace)

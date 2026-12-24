@@ -1,4 +1,5 @@
 import { basename } from 'node:path'
+import { unexpectedWord } from '../args.ts'
 import { runChild } from '../child.ts'
 import { CliError, UsageError } from '../errors.ts'
 import { type Dsn, parseDsn } from '../ingest/dsn.ts'
@@ -76,7 +77,9 @@ export function parseRunArgs(args: readonly string[]): RunOptions {
       continue
     }
     if (token.startsWith('-')) {
-      throw new UsageError(`run: unknown option '${token}' (put the command after --)`)
+      throw new UsageError(
+        `run: unknown option '${unexpectedWord(token)}' (put the command after --)`,
+      )
     }
     options.command = args.slice(index)
     break
@@ -86,9 +89,12 @@ export function parseRunArgs(args: readonly string[]): RunOptions {
   return options
 }
 
-/** An option whose name says it holds a secret: its value never leaves the machine. */
+/**
+ * The name of an option or of a variable that says it holds a secret (`--password`, `API_KEY`,
+ * `AWS_ACCESS_KEY_ID`, `STRIPE_KEY`): its value never leaves the machine. `key` alone says too little.
+ */
 const SECRET_NAME =
-  /(?:token|secret|password|passwd|pass|pwd|api-?key|auth|credential|private-?key|bearer|cookie)/i
+  /token|secret|password|passwd|pass|pwd|auth|credential|bearer|cookie|(?:api|access|private)[-_.]?key|[a-z0-9][-_.]key$/i
 
 const MASK = '********'
 
@@ -118,19 +124,17 @@ function maskWord(word: string): string {
  * `-u user:password`. Best effort: a secret written any other way is sent as typed.
  */
 export function maskedCommand(command: readonly string[]): string[] {
-  const masked: string[] = []
-  for (let index = 0; index < command.length; index++) {
-    const word = command[index] as string
-    const next = command[index + 1]
-    if (USER_PASSWORD_OPTIONS.has(word) && next !== undefined) {
-      masked.push(word, next.includes(':') ? `${next.slice(0, next.indexOf(':'))}:${MASK}` : next)
-      index++
-    } else if (/^--?[\w-]+$/.test(word) && SECRET_NAME.test(word) && next !== undefined) {
-      masked.push(word, MASK)
-      index++
-    } else masked.push(maskWord(word))
-  }
-  return masked
+  return command.map((word, index) => {
+    // The word before decides as it was typed, even when it is masked itself: an option taken for
+    // the value of another one still hides its own value (`--sort-key --password x`).
+    const before = command[index - 1] ?? ''
+    if (/^--?[\w-]+$/.test(before) && SECRET_NAME.test(before)) return MASK
+    const own = maskWord(word)
+    if (USER_PASSWORD_OPTIONS.has(before) && own.includes(':')) {
+      return `${own.slice(0, own.indexOf(':'))}:${MASK}`
+    }
+    return own
+  })
 }
 
 /** Keeps the last lines (and at most MAX_TAIL_BYTES) of a stream. */

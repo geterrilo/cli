@@ -20,6 +20,15 @@ export function parseCommandArgs<const T extends Record<string, OptionSpec>>(
   }
 }
 
+/**
+ * A word that the command line should not hold, for an error: an option is only named, since its
+ * value may be a secret (`--token=x` gives `--token`, `-px` gives `-p…`).
+ */
+export function unexpectedWord(word: string): string {
+  if (word.startsWith('--')) return word.split('=', 1)[0] as string
+  return /^-[^-]./.test(word) ? `${word.slice(0, 2)}…` : word
+}
+
 /** Values of a repeatable option that also accepts comma-separated lists: `--ext .js,.mjs --ext .cjs`. */
 export function splitList(values: readonly string[] | undefined): string[] {
   return (values ?? [])

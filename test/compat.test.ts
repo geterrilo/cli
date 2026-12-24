@@ -67,12 +67,40 @@ describe('Sentry CLI v3 syntax', () => {
     expect(errilo.requests).toHaveLength(0)
   })
 
+  test('the value of an unknown option is never shown, whatever the command', async () => {
+    const before = [
+      ...['release', 'sourcemap', 'event', 'auth', 'deploy', 'deps', 'info', 'help'].map((name) => [
+        name,
+      ]),
+      ...['ship', 'run', 'context', 'curl', 'doctor', 'dev', 'ingest', 'scrub'].map((name) => [
+        name,
+      ]),
+      ['release', 'create'],
+      ['sourcemap', 'upload'],
+      ['deps', 'upload'],
+      ['dev', '--'],
+      ['doctor', '--'],
+      ['deps', 'upload', '--'],
+      [],
+    ]
+    for (const words of before) {
+      for (const option of ['--token=hunter2', '-phunter2']) {
+        const result = await cli([...words, option])
+        expect([words, result.code]).toEqual([words, 2])
+        expect(result.stdout + result.stderr).not.toContain('hunter2')
+      }
+    }
+  })
+
   test('a token passed the v3 way is never shown back', async () => {
     const secret = 'sntrys_SECRET_TOKEN_VALUE'
     for (const args of [
       ['releases', 'new', '1.0', '--auth-token', secret, '--finalize'],
       ['releases', 'new', '1.0', `--auth-token=${secret}`],
       ['releases', 'info', '1.0', '--api-key', secret],
+      ['releases', 'info', '1.0', `--api_key=${secret}`],
+      ['releases', 'info', '1.0', '--stripe-key', secret],
+      ['releases', 'info', '1.0', '--sort-key', '--auth-token', secret],
       ['release', 'info', '1.0', '--auth-token', secret],
     ]) {
       const result = await cli(args)

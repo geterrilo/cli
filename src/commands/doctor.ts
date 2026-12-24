@@ -1,4 +1,4 @@
-import { parseCommandArgs } from '../args.ts'
+import { parseCommandArgs, unexpectedWord } from '../args.ts'
 import type { Config } from '../config.ts'
 import { type Check, type CheckStatus, check, messageOf } from '../doctor/check.ts'
 import {
@@ -64,7 +64,9 @@ export const doctorCommand: Command = {
       json: { type: 'boolean' },
     })
     if (positionals.length > 0) {
-      throw new UsageError(`unexpected argument '${positionals[0]}' for doctor`)
+      throw new UsageError(
+        `unexpected argument '${unexpectedWord(positionals[0] as string)}' for doctor`,
+      )
     }
     const checks = await runChecks(context, {
       dsn: values.dsn,

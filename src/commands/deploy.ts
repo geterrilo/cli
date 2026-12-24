@@ -1,3 +1,4 @@
+import { unexpectedWord } from '../args.ts'
 import { UsageError } from '../errors.ts'
 import { ExitCode } from '../exit-codes.ts'
 import { CHECK_HELP, check } from './deploy-check.ts'
@@ -23,7 +24,7 @@ Run 'errilo-cli deploy check --help' for the options. To record a deploy, use
     if (name === undefined) throw new UsageError('deploy needs a subcommand: check')
     if (name !== 'check') {
       throw new UsageError(
-        `unknown subcommand 'deploy ${name}' (available: check; to record a deploy, use 'errilo-cli release deploy')`,
+        `unknown subcommand 'deploy ${unexpectedWord(name)}' (available: check; to record a deploy, use 'errilo-cli release deploy')`,
       )
     }
     if (rest.includes('--help')) {

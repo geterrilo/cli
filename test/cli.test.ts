@@ -88,6 +88,7 @@ describe('usage errors exit with 2', () => {
   test.each([
     [['nope'], "unknown command 'nope'"],
     [['--nope'], "unknown option '--nope'"],
+    [['--token=hunter2', 'info'], "unknown option '--token'\n"],
     [['help', 'nope'], "unknown command 'nope'"],
     [['--log-level'], '--log-level needs a value'],
     [['--log-level', 'loud', 'echo'], "invalid log level 'loud'"],
