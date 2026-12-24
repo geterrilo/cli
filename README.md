@@ -14,7 +14,7 @@ export SENTRY_AUTH_TOKEN=... SENTRY_ORG=my-org SENTRY_PROJECT=my-project
 errilo-cli ship ./dist -- npm run deploy
 ```
 
-It names the release, writes the name and the debug IDs into the build, uploads the source maps, associates the commits, runs your deploy command, records the deploy and sends the production dependencies. No release name to choose, for a JavaScript application, nothing to set where it runs: see [`ship`](#ship-build-directory----deploy-command).
+It names the release, writes the name and the debug IDs into the build, uploads the source maps, associates the commits, runs your deploy command, records the deploy and sends the production dependencies. No release name to choose and, for an application that runs in the browser, nothing to set in it: see [`ship`](#ship-build-directory----deploy-command).
 
 > **Status: stable since 1.0.0** (SemVer: no breaking change before 2.0.0). Available: `ship`, `info`, `sourcemap inject`, `sourcemap upload`, `release create`, `release finalize`, `release view`, `release set-commits`, `release deploy`, `release deploys`, `ingest`, `run`, `doctor`, `dev`, `context`, `curl`, `event view`, `scrub`, `auth login`, `auth logout`, `deploy check`, `deps upload`. Spotting the risk of a pull request and reproducing an error are in development.
 
@@ -95,7 +95,7 @@ The whole deployment in one command, under one release name:
 
 ```sh
 errilo-cli ship ./dist -- npm run deploy          # the build is in ./dist
-errilo-cli ship -- vercel deploy --prod           # the deploy command builds the application
+errilo-cli ship -- sh deploy.sh                   # deploy.sh builds the application, then deploys it
 errilo-cli ship ./dist --dry-run -- npm run deploy
 ```
 
@@ -117,8 +117,8 @@ errilo-cli ship ./dist --dry-run -- npm run deploy
 - **Errilo never blocks a deploy.** A step that Errilo refuses, or that finds nothing (no source map, no lock file, no git history), is a warning. When Errilo does not answer, the deploy command runs after one timeout (60 seconds), and the steps that Errilo missed are tried again once after it.
 - What is wrong on your side stops everything before the deploy command: a missing token, organization or project, an invalid option, a build directory that does not exist, a build file that cannot be written. A token that Errilo refuses is a warning: check the first run.
 - The deploy command runs without a shell: for `&&`, a pipe or a variable, call a script, or `sh -c '...'`. stdout is the one of the deploy command: errilo-cli writes on stderr, except for `--dry-run`.
-- Leave the build directory out when the deploy command builds the application (Next.js, Docker): the build reads `SENTRY_RELEASE`. In Docker, pass it on (`--build-arg SENTRY_RELEASE`).
-- One project per call. A Python or PHP application gets its release where it runs: give it the same `SENTRY_RELEASE`.
+- Leave the build directory out when the deploy command builds the application (Next.js, Docker): the build reads `SENTRY_RELEASE`. In Docker, pass it on (`--build-arg SENTRY_RELEASE`). A host that builds on its own machines does not see it: build in the CI (`vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod`), or pass it with the option of the host.
+- One project per call. A Python, PHP or Node.js server gets its release where it runs: give it the same `SENTRY_RELEASE`. In Node.js, the file that calls `Sentry.init` is often loaded before the build (`node --import ./instrument.mjs`) and is not part of it.
 - The commits since the previous release need the git history (`fetch-depth: 0` with `actions/checkout`); without it, the last ones that git has are sent.
 
 ### `sourcemap inject <directory>`
