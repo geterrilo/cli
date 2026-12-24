@@ -121,3 +121,21 @@ export function readableVersion(env: Env, cwd: string): ReadableVersion {
   if (!given) throw new CliError(NO_COMMIT)
   return { ...given, version: given.version.toLowerCase(), fallback: true }
 }
+
+/** Longest release name Errilo stores. */
+const MAX_NAME_LENGTH = 200
+
+/**
+ * Why Errilo would refuse this release name (the rules of Sentry), or undefined when it is fine.
+ * The message never shows the name: it may hold control characters.
+ */
+export function invalidReleaseName(name: string): string | undefined {
+  if (name.trim() === '') return 'the name is empty'
+  if (name.trim() !== name) return 'the name starts or ends with a space'
+  if (oneLine(name) !== name) return 'the name holds a control character'
+  if (!name.isWellFormed()) return 'the name is not valid Unicode'
+  if (/[\\/]/.test(name)) return 'the name holds a slash or a backslash'
+  if (name === '.' || name === '..' || name === 'latest') return `'${name}' is a reserved name`
+  if (name.length > MAX_NAME_LENGTH) return `the name is over ${MAX_NAME_LENGTH} characters`
+  return undefined
+}

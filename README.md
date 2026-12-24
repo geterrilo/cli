@@ -89,7 +89,7 @@ errilo-cli sourcemap inject ./dist
 ```
 
 - Each JavaScript file with a source map gets a one-line snippet that registers its debug ID at runtime (read by the Sentry SDKs), and a `//# debugId=` comment. Its source map gets `debug_id` and `debugId`, and its mappings move down one line, so no position changes.
-- The debug ID is deterministic: the same file and map always get the same ID. An ID already written by a bundler is kept. Files already injected, by `errilo-cli` or Sentry CLI, are left unchanged.
+- The debug ID is deterministic: the same file and map always get the same ID. An ID already written by a bundler is kept. Files already injected, by `errilo-cli` or Sentry CLI, are left unchanged (`--release` only writes the release into them).
 - Symbolic links are never followed, and a source map outside the directory is never written.
 
 | Option                    | Description                                                               |
@@ -99,8 +99,21 @@ errilo-cli sourcemap inject ./dist
 | `--ignore-file <file>...` | File with gitignore-style patterns (repeatable)                           |
 | `--dry-run`               | Show what would be modified without writing                               |
 | `--allow-empty`           | Succeed when no JavaScript file with a source map is found                |
+| `--release <version>`     | Release written into the build, see below                                 |
 
 Run it on the build output before deploying, and serve the injected files.
+
+`--release` also writes the release into the build, so the application sends the same name as your CI with nothing to set where it runs:
+
+```sh
+errilo-cli sourcemap inject ./dist --release "$(errilo-cli release propose-version --calver)"
+```
+
+- The snippet of each file gives the release to the Sentry JavaScript SDKs (checked with majors 8 to 11). `Sentry.init({ release })` and the `SENTRY_RELEASE` environment variable still win. A file without a source map gets no snippet.
+- Each HTML page of the directory gets a `<meta name="sentry-release">`, which wins over the snippets: a chunk that the browser kept from an older deploy announces the release of the page. A page rendered by a server is not in the build: render this tag yourself if its chunks are cached. A web worker has no page to read it from. HTML fragments and `node_modules` are left alone; `--ignore` keeps other pages out (e-mail templates, for example).
+- A Sentry bundler plugin writes its own release into the bundle, and that one wins: `errilo-cli` warns about it. Build with the same `SENTRY_RELEASE`, or set `release.inject: false` in the plugin.
+- Injecting again with another release replaces the name, for a build restored from a CI cache. The debug IDs never depend on the release.
+- Next.js: `withSentryConfig` already sets the release at build time. Python and PHP have no build to write into: set `SENTRY_RELEASE` there.
 
 ### `sourcemap upload <directory>`
 

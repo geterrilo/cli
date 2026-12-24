@@ -196,7 +196,7 @@ describe('sourcemap inject', () => {
   test.each([
     [[], 'sourcemap inject takes exactly one directory'],
     [['a', 'b'], 'sourcemap inject takes exactly one directory'],
-    [['.', '--release', '1.0.0'], "Unknown option '--release'"],
+    [['a', '--url-prefix', '~/'], "Unknown option '--url-prefix'"],
   ])('usage error for %p', async (args, message) => {
     const result = await inject(...args)
     expect(result.code).toBe(2)

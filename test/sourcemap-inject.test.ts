@@ -55,6 +55,14 @@ describe('injectDebugId', () => {
     expect(result.parsedMap.mappings).toBe('AAAA;;AACA')
   })
 
+  test('a file that mixes line endings gets the snippet after the shebang, nowhere else', () => {
+    const code = '#!/usr/bin/env node\nvar a=1;\nvar b=`x\r\ny`;\n'
+    const result = injected(code)
+    const snippet = registrationSnippet(result.debugId)
+    expect(result.code).toStartWith(`#!/usr/bin/env node\n${snippet}\r\nvar a=1;\nvar b=`)
+    expect(injected('#!/usr/bin/env node').code).toStartWith('#!/usr/bin/env node\n;(function')
+  })
+
   test('keeps strict mode: the directives of line 1 open the snippet line too', () => {
     const result = injected('"use strict";var a=1;')
     const lines = result.code.split('\n')

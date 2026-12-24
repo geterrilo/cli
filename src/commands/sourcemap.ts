@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { parseCommandArgs, splitList } from '../args.ts'
 import { explainUnknownSubcommand } from '../compat.ts'
 import { CliError, UsageError } from '../errors.ts'
@@ -6,8 +6,16 @@ import { ExitCode } from '../exit-codes.ts'
 import { ErriloClient } from '../http.ts'
 import type { Logger } from '../logger.ts'
 import { buildBundle, DEFAULT_URL_PREFIX } from '../sourcemap/bundle.ts'
-import { DEFAULT_EXTENSIONS, type FilePair, type Scan, scanDirectory } from '../sourcemap/files.ts'
+import {
+  DEFAULT_EXTENSIONS,
+  type FilePair,
+  type Scan,
+  type SourceFile,
+  scanDirectory,
+  writeScannedFile,
+} from '../sourcemap/files.ts'
 import { injectDebugId } from '../sourcemap/inject.ts'
+import { injectReleaseMeta, parseReleaseOption, setsOwnRelease } from '../sourcemap/release.ts'
 import { uploadBundle } from '../sourcemap/upload.ts'
 import type { Command, CommandContext } from './types.ts'
 
@@ -30,7 +38,14 @@ Each file gets a one-line snippet that registers its debug ID at runtime and a
 deterministic: the same files always get the same ID. Files already injected are left
 unchanged. Symbolic links are never followed.
 
+With --release, the build also tells the Sentry SDK its release: no SENTRY_RELEASE to set where
+the application runs. The snippet of each file gives the name, and each HTML page of the
+directory gets a <meta name="sentry-release">, which wins over a chunk kept in the browser cache.
+Sentry.init({ release }) and SENTRY_RELEASE still come first. Files already injected get it too;
+another release replaces the name. errilo-cli only: Sentry CLI has no such option.
+
 Options:
+  --release <version>      Release written into the build
 ${SCAN_OPTIONS_HELP}
   --dry-run                Show what would be modified without writing
 
@@ -138,6 +153,7 @@ function scanPairs(
   if (glob) {
     scan.pairs = scan.pairs.filter(({ code }) => glob.match(code.relativePath))
     scan.unpaired = scan.unpaired.filter((file) => glob.match(file.relativePath))
+    scan.html = scan.html.filter((file) => glob.match(file.relativePath))
   }
   for (const warning of scan.warnings) logger.warn(warning)
 
@@ -173,20 +189,34 @@ interface InjectCounts {
   unchanged: number
 }
 
+interface InjectOptions {
+  dryRun: boolean
+  /** Also written into each file; without it, a release already there is left as it is. */
+  release?: string | undefined
+}
+
 /** Injects every pair, writing the files unless `dryRun`. Calls `report` for each injected file. */
 function injectPairs(
   pairs: readonly FilePair[],
   logger: Logger,
-  dryRun: boolean,
+  { dryRun, release }: InjectOptions,
   report: (pair: FilePair, debugId: string) => void,
 ): InjectCounts {
   const counts = { injected: 0, unchanged: 0 }
   for (const pair of pairs) {
     const { code, map } = pair
-    const result = injectDebugId(readFileSync(code.path, 'utf8'), readFileSync(map.path, 'utf8'))
+    const source = readFileSync(code.path, 'utf8')
+    const result = injectDebugId(source, readFileSync(map.path, 'utf8'), release)
     if (result.status === 'skipped') {
       logger.warn(`${code.relativePath}: skipped, ${result.reason}`)
       continue
+    }
+    if (release !== undefined && setsOwnRelease(source)) {
+      logger.warn(
+        `${code.relativePath}: the build already sets a release (a Sentry bundler plugin?), which ` +
+          'wins over --release: build with SENTRY_RELEASE set to the same name, or turn off ' +
+          'release.inject in the plugin',
+      )
     }
     if (result.status === 'unchanged') {
       counts.unchanged++
@@ -195,12 +225,35 @@ function injectPairs(
     }
     counts.injected++
     if (!dryRun) {
-      writeFileSync(map.path, result.map)
-      writeFileSync(code.path, result.code)
+      writeScannedFile(map.path, result.map)
+      writeScannedFile(code.path, result.code)
     }
     report(pair, result.debugId)
   }
   return counts
+}
+
+/** Writes the release into the HTML pages, unless `dryRun`; returns how many pages carry it. */
+function injectPages(
+  pages: readonly SourceFile[],
+  { io, logger }: CommandContext,
+  { dryRun, release }: InjectOptions & { release: string },
+): number {
+  let count = 0
+  for (const page of pages) {
+    // One character per byte: the page keeps its encoding.
+    const html = readFileSync(page.path, 'latin1')
+    const result = injectReleaseMeta(html, release)
+    if (result === undefined) {
+      logger.debug(`${page.relativePath}: not a whole HTML page, left as it is`)
+      continue
+    }
+    count++
+    if (result === html) continue
+    if (!dryRun) writeScannedFile(page.path, result, 'latin1')
+    io.stdout(`${dryRun ? 'would inject' : 'injected'} ${page.relativePath} → release\n`)
+  }
+  return count
 }
 
 function inject(args: readonly string[], context: CommandContext): number {
@@ -208,22 +261,29 @@ function inject(args: readonly string[], context: CommandContext): number {
   const { values, positionals } = parseCommandArgs('sourcemap inject', args, {
     ...SCAN_OPTIONS,
     'dry-run': { type: 'boolean' },
+    release: { type: 'string' },
   })
   if (positionals.length !== 1) {
     throw new UsageError('sourcemap inject takes exactly one directory')
   }
+  const release = values.release === undefined ? undefined : parseReleaseOption(values.release)
   const scan = scanPairs(positionals[0] as string, values, context, 'Injected: 0, unchanged: 0\n')
   if (!scan) return ExitCode.Success
 
   const dryRun = values['dry-run'] === true
-  const counts = injectPairs(scan.pairs, logger, dryRun, ({ code }, debugId) => {
+  const counts = injectPairs(scan.pairs, logger, { dryRun, release }, ({ code }, debugId) => {
     io.stdout(`${dryRun ? 'would inject' : 'injected'} ${code.relativePath} → ${debugId}\n`)
   })
   for (const file of scan.unpaired) logger.debug(`${file.relativePath}: no source map, ignored`)
+  const pages = release === undefined ? 0 : injectPages(scan.html, context, { dryRun, release })
 
   io.stdout(
     `${dryRun ? 'Would inject' : 'Injected'}: ${counts.injected}, unchanged: ${counts.unchanged}\n`,
   )
+  if (release !== undefined) {
+    const files = counts.injected + counts.unchanged
+    io.stdout(`Release ${release}: ${files} JavaScript file(s), ${pages} HTML page(s)\n`)
+  }
   return ExitCode.Success
 }
 
@@ -261,7 +321,7 @@ async function upload(args: readonly string[], context: CommandContext): Promise
   if (!scan) return ExitCode.Success
 
   if (values['no-rewrite'] !== true) {
-    const counts = injectPairs(scan.pairs, logger, false, ({ code }, debugId) =>
+    const counts = injectPairs(scan.pairs, logger, { dryRun: false }, ({ code }, debugId) =>
       logger.debug(`injected ${code.relativePath} → ${debugId}`),
     )
     logger.debug(`injected: ${counts.injected}, already injected: ${counts.unchanged}`)

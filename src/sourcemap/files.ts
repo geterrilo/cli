@@ -1,4 +1,14 @@
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import ignore, { type Ignore } from 'ignore'
 import { CliError } from '../errors.ts'
@@ -33,6 +43,8 @@ export interface Scan {
   pairs: FilePair[]
   /** JavaScript files without a source map. */
   unpaired: SourceFile[]
+  /** HTML files, those of `node_modules` aside: never a page of the application. */
+  html: SourceFile[]
   /** Files left aside, with the reason (link out of the directory, inline map...). */
   warnings: string[]
 }
@@ -57,18 +69,25 @@ export function scanDirectory(directory: string, options: ScanOptions): Scan {
   const realRoot = realpathSync(root)
   const filter = buildIgnore(options)
   const extensions = new Set(options.extensions.map(normalizeExtension))
-  const scan: Scan = { pairs: [], unpaired: [], warnings: [] }
+  const scan: Scan = { pairs: [], unpaired: [], html: [], warnings: [] }
 
   const files = listFiles(realRoot, realRoot, filter)
   const known = new Set(files.map((file) => file.path))
   for (const file of files) {
     const extension = file.path.slice(file.path.lastIndexOf('.')).toLowerCase()
-    if (!extensions.has(extension)) continue
+    if (!extensions.has(extension)) {
+      if (isPage(file.relativePath)) scan.html.push(file)
+      continue
+    }
     const map = findSourceMap(file, realRoot, known, scan.warnings)
     if (map) scan.pairs.push({ code: file, map })
     else scan.unpaired.push(file)
   }
   return scan
+}
+
+function isPage(relativePath: string): boolean {
+  return /\.html?$/i.test(relativePath) && !relativePath.split('/').includes('node_modules')
 }
 
 function realpathIsDirectory(path: string): boolean {
@@ -112,6 +131,28 @@ function listFiles(root: string, directory: string, filter: Ignore): SourceFile[
     }
   }
   return files
+}
+
+/**
+ * Writes a file found by the scan. One that has other hard links (pnpm links `node_modules` to its
+ * store) is replaced instead of rewritten: the other names, outside the directory, keep their
+ * content.
+ */
+export function writeScannedFile(path: string, content: string, encoding: BufferEncoding = 'utf8') {
+  const { nlink, mode } = lstatSync(path)
+  if (nlink <= 1) {
+    writeFileSync(path, content, encoding)
+    return
+  }
+  const temporary = `${path}.${crypto.randomUUID()}.tmp`
+  try {
+    writeFileSync(temporary, content, { encoding, flag: 'wx' })
+    chmodSync(temporary, mode)
+    renameSync(temporary, path)
+  } catch (error) {
+    rmSync(temporary, { force: true })
+    throw error
+  }
 }
 
 const SOURCE_MAPPING_URL = /^[ \t]*\/\/[#@][ \t]*sourceMappingURL=[ \t]*(\S+)[ \t]*\r?$/gm

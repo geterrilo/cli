@@ -5,6 +5,7 @@ import {
   readDebugIdComment,
   registrationSnippet,
 } from './debug-id.ts'
+import { releaseSnippet, replaceReleaseSnippet } from './release.ts'
 
 export type InjectResult =
   | { status: 'injected'; debugId: string; code: string; map: string }
@@ -22,8 +23,11 @@ export type InjectResult =
  * - `//# debugId=` goes at the end of the file, the map gets `debug_id` and `debugId`.
  * - A file that already registers its ID and carries the comment is not modified again.
  * - A file whose ID is known but not registered (emitted by a bundler) gets the snippet.
+ * - With `release`, the file also gives this release to the SDK (`release.ts`): the name replaces
+ *   the one of an earlier injection, else its snippet goes on the new line too. The debug ID never
+ *   depends on it.
  */
-export function injectDebugId(code: string, mapText: string): InjectResult {
+export function injectDebugId(code: string, mapText: string, release?: string): InjectResult {
   let map: Record<string, unknown>
   try {
     const parsed: unknown = JSON.parse(mapText)
@@ -44,16 +48,22 @@ export function injectDebugId(code: string, mapText: string): InjectResult {
   const debugId = commentId ?? mapId ?? deterministicDebugId(code, mapText)
   const registered = registersDebugId(code, debugId)
   const newline = code.includes('\r\n') ? '\r\n' : '\n'
-  let newCode = code
+  const renamed = release === undefined ? undefined : replaceReleaseSnippet(code, release)
+  let newCode = renamed ?? code
   let mappings = map.mappings
 
-  if (!registered) {
-    const insertAt = code.startsWith('#!') ? 1 : 0
-    const lines = code.split(newline)
-    const directives = leadingDirectives(lines[insertAt] ?? '')
-    lines.splice(insertAt, 0, directives + registrationSnippet(debugId))
-    newCode = lines.join(newline)
-    mappings = insertEmptyLine(mappings, insertAt)
+  const snippets =
+    (release !== undefined && renamed === undefined ? releaseSnippet(release) : '') +
+    (registered ? '' : registrationSnippet(debugId))
+  if (snippets !== '') {
+    const shebang = code.startsWith('#!')
+    if (shebang && !newCode.includes('\n')) newCode += newline
+    // By position, never by splitting on `newline`: a file may mix both line endings.
+    const at = shebang ? newCode.indexOf('\n') + 1 : 0
+    const rest = newCode.slice(at)
+    const directives = leadingDirectives(rest.split(/\r?\n/, 1)[0] ?? '')
+    newCode = `${newCode.slice(0, at)}${directives}${snippets}${newline}${rest}`
+    mappings = insertEmptyLine(mappings, shebang ? 1 : 0)
   }
 
   if (!commentId) {
