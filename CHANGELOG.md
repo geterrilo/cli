@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.9.0](https://github.com/geterrilo/cli/compare/v1.8.0...v1.9.0) (2026-12-24)
+
+
+### Features
+
+* add ship to deploy a release in one command ([ff8742e](https://github.com/geterrilo/cli/commit/ff8742ee7bd8b6eceec50203cf3f2258084fbb58)), closes [#62](https://github.com/geterrilo/cli/issues/62)
+* **sourcemap:** write the release into the build with inject --release ([eb1ff6c](https://github.com/geterrilo/cli/commit/eb1ff6cbddadabe6ed74c8069d833a4c6827d89a)), closes [#61](https://github.com/geterrilo/cli/issues/61)
+
+
+### Bug Fixes
+
+* **run:** mask a secret given as the first word of the command ([9977023](https://github.com/geterrilo/cli/commit/99770235faf62b15cad5e97955dbacd0442e938e)), closes [#67](https://github.com/geterrilo/cli/issues/67)
+* **run:** mask API_KEY=... and never show the value of an unknown option ([c1b52a6](https://github.com/geterrilo/cli/commit/c1b52a6021f43323419741b68f6203a779c1f6f9)), closes [#69](https://github.com/geterrilo/cli/issues/69)
+
 ## [1.8.0](https://github.com/geterrilo/cli/compare/v1.7.0...v1.8.0) (2026-12-24)
 
 
