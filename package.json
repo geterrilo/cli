@@ -24,19 +24,19 @@
     "build": "bun scripts/build.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/types": "21.3.0",
-    "@sentry/core": "11.27.0",
-    "@types/bun": "1.4.5",
-    "oxlint": "1.97.0",
-    "typescript": "7.0.2"
+    "@sentry/core": "11.28.0",
+    "@types/bun": "1.5.0",
+    "oxlint": "1.98.0",
+    "typescript": "7.1.2"
   },
   "dependencies": {
     "@errilo/scrub": "0.1.4",
     "@jridgewell/sourcemap-codec": "1.6.0",
     "fflate": "0.8.4",
-    "ignore": "7.0.17"
+    "ignore": "7.0.18"
   }
 }
